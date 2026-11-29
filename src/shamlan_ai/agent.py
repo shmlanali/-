@@ -93,8 +93,9 @@ class AnswerEngine:
         else:
             comparison = compare_advice(responses)
             answer = "\n\n".join(f"**{item['advisor']}**\n{item['answer']}" for item in comparison["answers"])
-            if comparison["disagreement_detected"]:
-                answer += "\n\nتنبيه: توجد اختلافات بين المستشارين؛ لم تُعتمد الإجابات كحقائق."
+        if disagreement:
+            answer += "\n\nتنبيه: توجد اختلافات بين المستشارين؛ يجب مراجعة الأدلة قبل اعتماد أي ادعاء."
+        if responses:
             answer += "\n\nملاحظة: مخرجات النماذج اقتراحات غير متحققة، وليست حقائق معتمدة."
         self.memory.remember_short(session_id, "assistant", answer)
         outcome = "success" if responses else "no_model"
