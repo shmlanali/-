@@ -9,6 +9,9 @@ from shamlan_ai.agent import AnswerEngine as IntegratedAnswerEngine
 from shamlan_ai.advisors import Advice
 from shamlan_ai.evolution import apply_candidate
 from shamlan_ai.memory import MemoryStore
+from shamlan_ai.core import ShamlanCore
+from shamlan_ai.tools import safe_calculate
+from shamlan_ai.workflows import WorkflowEngine, validate_workflow
 
 class ExtendedMemoryTests(unittest.TestCase):
     def test_semantic_memory_and_retrieval(self):
@@ -98,6 +101,33 @@ class IntegratedAgentTests(unittest.TestCase):
                 IntegratedAnswerEngine(memory).answer("public question", "session")
             self.assertIn("public question", fake.prompt)
             self.assertNotIn("private owner preference", fake.prompt)
+
+
+class BoundedToolTests(unittest.TestCase):
+    def test_safe_calculator(self):
+        self.assertEqual(safe_calculate("(12 + 8) * 3"), 60)
+        with self.assertRaises(ValueError):
+            safe_calculate("__import__('os').system('id')")
+
+    def test_core_routes_explicit_calculation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            result = core.ask("احسب 7 * (8 + 2)")
+            self.assertEqual(result["mode"], "tool-executed")
+            self.assertEqual(result["answer"]["result"], 70)
+
+    def test_workflow_rejects_unapproved_tools(self):
+        with self.assertRaises(ValueError):
+            validate_workflow({"name":"unsafe","description":"bad","steps":[{"tool":"shell.exec","input":"rm -rf /"}]})
+
+    def test_approved_workflow_runs_only_allowlisted_steps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            workflow = {"name":"sum","description":"sum values","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}
+            skill_id = core.memory.add_skill("sum","sum values",__import__("json").dumps(workflow))
+            core.memory.review_skill(skill_id, True)
+            result = WorkflowEngine(core).run("sum","5 * 9")
+            self.assertEqual(result["outputs"][0]["result"],45)
 
 if __name__ == "__main__":
     unittest.main()
