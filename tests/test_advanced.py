@@ -36,6 +36,14 @@ class ExtendedMemoryTests(unittest.TestCase):
             memory.record_survival("core", "0.3", "healthy")
             self.assertTrue(any("restart service" in item["text"] for item in memory.retrieve_context("server")))
             self.assertEqual(memory.stats()["survival_memory"], 1)
+            memory.record_survival("evolution", "v4", "healthy")
+            memory.record_source("https://example.org/paper", "Paper on evolution", "research")
+            skill = memory.add_skill("recover", "recover failed changes", "restore backup")
+            memory.review_skill(skill, True)
+            recalled = memory.retrieve_context("evolution", limit=20)
+            self.assertTrue(any(x["kind"] == "survival_memory" for x in recalled))
+            self.assertTrue(any(x["kind"] == "source_reference" for x in memory.retrieve_context("paper", 20)))
+            self.assertTrue(any(x["kind"] == "approved_skill" for x in memory.retrieve_context("recover", 20)))
 
 class SkillMemoryTests(unittest.TestCase):
 
