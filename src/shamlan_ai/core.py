@@ -7,6 +7,7 @@ from .tools import TaskRouter
 from .advisors import configured_advisors
 from .learning import LearningMemory
 from .advisors import load_env_file
+from .brain import LocalModel
 import os
 
 class ShamlanCore:
@@ -77,7 +78,15 @@ class ShamlanCore:
             checks["sqlite"] = {"ok":False,"error":type(exc).__name__}
         model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
         advisors = configured_advisors()
-        checks["language_model"] = {"configured":bool(model),"note":"Configuration only; endpoint connectivity is checked on first request."}
+        if model:
+            try:
+                base = os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1")
+                LocalModel(base, model, timeout=8).generate("Reply with READY only.", "")
+                checks["language_model"] = {"configured":True,"reachable":True,"model":model}
+            except Exception as exc:
+                checks["language_model"] = {"configured":True,"reachable":False,"model":model,"error":type(exc).__name__}
+        else:
+            checks["language_model"] = {"configured":False,"reachable":False,"note":"Set SHAMLAN_LOCAL_MODEL and SHAMLAN_LOCAL_BASE_URL."}
         checks["advisors"] = {"configured":len(advisors)}
         checks["web"] = {"host":os.getenv("SHAMLAN_WEB_HOST","127.0.0.1"),
                          "remote_token_configured":bool(os.getenv("SHAMLAN_WEB_TOKEN","").strip())}
@@ -89,7 +98,7 @@ class ShamlanCore:
         advisors = configured_advisors()
         learning = LearningMemory(self.memory.path).recall("", 100)
         return {
-            "version":"0.4.0",
+            "version":"0.5.0",
             "model_configured":bool(os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()),
             "advisor_count":len(advisors),
             "active_skills":len(self.memory.search_skills(active_only=True, limit=1000)),
