@@ -58,6 +58,15 @@ class TaskRouter:
             from .research import ResearchEngine
             return {"tool":"research.search","ok":True,
                     "result":ResearchEngine(self.core.memory).search(query)}
+        if lower.startswith(("نفذ مهمة ", "execute task ")):
+            request = raw.split(" ", 2)[2].strip()
+            from .workflows import WorkflowEngine
+            engine = WorkflowEngine(self.core)
+            proposal = engine.propose(request)
+            if proposal.get("status") != "active":
+                return {"tool":"workflow.propose","ok":True,"result":proposal}
+            execution = engine.run(proposal["workflow"]["name"], request)
+            return {"tool":"workflow.execute","ok":True,"proposal":proposal,"result":execution}
         if lower.startswith(("/run-skill ", "نفذ مهارة ")):
             command = raw[len("/run-skill "):] if lower.startswith("/run-skill ") else raw[len("نفذ مهارة "):]
             name, _, value = command.partition("|")
