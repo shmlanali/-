@@ -1,4 +1,4 @@
-# SHAMLAN AI 0.5.0
+# SHAMLAN AI 0.6.0
 
 Owner-directed assistant with a Python orchestration core, SQLite memory, local/remote model support, open research connectors, bounded tools, declarative workflow learning, and guarded extension deployment. Python 3.11+. The core has no paid dependency; natural-language generation requires a configured local or remote model.
 
