@@ -1,19 +1,52 @@
 """Minimal standard-library web interface; loopback-only by default."""
 from __future__ import annotations
-import json,os
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from urllib.parse import urlparse
+import json, os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .core import ShamlanCore
 from .research import ResearchEngine
 from .learning import LearningMemory
 from .workflows import WorkflowEngine
-from .advisors import load_env_file
+from .advisors import load_env_file, configured_advisors
+from .brain import LocalModel
+from .settings import save_model_settings
 
 PAGE="""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHAMLAN AI</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#131314;color:#e3e3e3;font:16px system-ui;display:flex;min-height:100vh;justify-content:center}.app{width:min(850px,94%);padding:8vh 0}.brand{font-size:38px;font-weight:650;background:linear-gradient(90deg,#8ab4f8,#c58af9);color:transparent;background-clip:text}.sub{color:#aaa;margin:12px 0 38px}.panel{background:#1e1f20;border:1px solid #333;border-radius:26px;padding:18px}textarea{width:100%;background:transparent;color:#eee;border:0;resize:vertical;min-height:90px;font:inherit;outline:0}button{background:#a8c7fa;color:#172033;border:0;border-radius:20px;padding:11px 22px;font-weight:650;cursor:pointer}.actions{display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap}.result{white-space:pre-wrap;line-height:1.8;margin-top:22px;color:#ddd}.hint{color:#999;font-size:13px;margin-top:24px}</style>
-<div class="app"><div class="brand">مرحباً، أنا SHAMLAN AI</div><div class="sub">عقل محلي اختياري + ذاكرة متعددة الطبقات + بحث موثق. المستشارون مصادر اقتراح وليسو سلطة اعتماد.</div>
-<div class="panel"><textarea id="q" placeholder="اكتب سؤالك أو هدفك هنا..."></textarea><div class="actions"><button onclick="send('ask')">اسأل</button><button onclick="send('research')">ابحث في المصادر</button><button onclick="send('status')">حالة النظام</button><button onclick="send('doctor')">فحص النظام</button><button onclick="send('memory')">الذاكرة</button><button onclick="send('tool')">نفّذ أداة</button><button onclick="send('learn')">تعلّم مهمة</button><button onclick="send('run')">شغّل سير عمل</button><button onclick="send('remember')">احفظ في الذاكرة</button><button onclick="send('history')">تاريخ المهارة</button><button onclick="send('rollback')">تراجع عن تطوير المهارة</button></div></div><div id="out" class="result"></div><div class="hint">لا تُرسل مفاتيح أو أسرار إلى المستشارين. لا تُعتمد المعلومات تلقائياً.</div></div>
-<script>async function send(action){let q=document.getElementById('q').value;let out=document.getElementById('out');out.textContent='جارٍ التنفيذ...';try{let r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q})});let d=await r.json();out.textContent=JSON.stringify(d,null,2)}catch(e){out.textContent='تعذر الاتصال بالنواة: '+e}}</script></html>"""
+<style>
+*{box-sizing:border-box}body{margin:0;background:#131314;color:#e3e3e3;font:16px system-ui;display:flex;min-height:100vh;justify-content:center}
+.app{width:min(900px,94%);padding:5vh 0}.brand{font-size:36px;font-weight:650;background:linear-gradient(90deg,#8ab4f8,#c58af9);color:transparent;background-clip:text}
+.sub{color:#aaa;margin:10px 0 26px}.panel{background:#1e1f20;border:1px solid #333;border-radius:22px;padding:18px;margin:14px 0}
+textarea,input{width:100%;background:#171819;color:#eee;border:1px solid #444;border-radius:10px;padding:11px;margin:5px 0 12px;font:inherit}
+textarea{resize:vertical;min-height:90px;border:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+button{background:#a8c7fa;color:#172033;border:0;border-radius:18px;padding:11px 18px;font-weight:650;cursor:pointer;margin:4px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.result{white-space:pre-wrap;line-height:1.8;margin-top:18px;color:#ddd;overflow-wrap:anywhere}
+.hint{color:#aaa;font-size:13px;margin:8px 0}.section{font-weight:700;margin:8px 0 14px}
+</style>
+<div class="app"><div class="brand">مرحباً، أنا SHAMLAN AI</div><div class="sub">ذاكرة متعددة الطبقات، بحث موثق، ونماذج استشارية قابلة للربط.</div>
+<div class="panel"><div class="section">إعداد النماذج والاتصال</div>
+<p class="hint">أدخل بيانات مزود متوافق مع OpenAI API. عنوان Base URL عادة ينتهي بـ /v1. تحفظ المفاتيح في ملف .env المحلي المستثنى من Git، ولا تظهر في نتائج الفحص.</p>
+<div class="section">النموذج المحلي (اختياري)</div>
+<div class="grid"><label>عنوان النموذج المحلي<input id="local_base" placeholder="http://127.0.0.1:11434/v1"></label><label>اسم النموذج المحلي<input id="local_model" placeholder="qwen2.5:7b"></label></div>
+<div class="section">المستشارون (حتى 3)</div>
+<div class="grid">
+<div><b>المستشار 1</b><input id="a1_name" placeholder="اسم المزود - مثلاً Gemini"><input id="a1_base" placeholder="https://API-BASE/v1"><input id="a1_model" placeholder="اسم النموذج"><input id="a1_key" type="password" autocomplete="new-password" placeholder="مفتاح API"></div>
+<div><b>المستشار 2</b><input id="a2_name" placeholder="اسم المزود - مثلاً OpenAI"><input id="a2_base" placeholder="https://API-BASE/v1"><input id="a2_model" placeholder="اسم النموذج"><input id="a2_key" type="password" autocomplete="new-password" placeholder="مفتاح API"></div>
+<div><b>المستشار 3</b><input id="a3_name" placeholder="اسم المزود - مثلاً DeepSeek"><input id="a3_base" placeholder="https://API-BASE/v1"><input id="a3_model" placeholder="اسم النموذج"><input id="a3_key" type="password" autocomplete="new-password" placeholder="مفتاح API"></div>
+</div>
+<div class="actions"><button onclick="configure()">حفظ الإعدادات محلياً</button><button onclick="testModels()">اختبار اتصال النماذج</button><button onclick="send('doctor')">فحص النظام</button></div>
+<div class="hint">المفاتيح لا تُرفع إلى GitHub. اترك خانة المفتاح فارغة للاحتفاظ بالمفتاح المحفوظ سابقاً. لا تشارك رابط الواجهة مع الآخرين.</div>
+</div>
+<div class="panel"><textarea id="q" placeholder="اكتب سؤالك أو هدفك هنا..."></textarea><div class="actions">
+<button onclick="send('ask')">اسأل</button><button onclick="send('research')">ابحث في المصادر</button><button onclick="send('status')">حالة النظام</button><button onclick="send('memory')">الذاكرة</button><button onclick="send('tool')">نفّذ أداة</button><button onclick="send('learn')">تعلّم مهمة</button><button onclick="send('run')">شغّل سير عمل</button><button onclick="send('remember')">احفظ في الذاكرة</button><button onclick="send('history')">تاريخ المهارة</button><button onclick="send('rollback')">تراجع عن تطوير المهارة</button></div></div>
+<div id="out" class="result"></div><div class="hint">مخرجات النماذج الاستشارية اقتراحات غير متحققة؛ لا تُعتمد كحقائق تلقائياً.</div></div>
+<script>
+async function post(path,payload={}){const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
+function show(d){document.getElementById('out').textContent=JSON.stringify(d,null,2)}
+async function send(action){const out=document.getElementById('out');out.textContent='جارٍ التنفيذ...';try{show(await post(action,{text:document.getElementById('q').value}))}catch(e){out.textContent='خطأ: '+e.message}}
+async function configure(){const out=document.getElementById('out');out.textContent='جارٍ حفظ الإعدادات محلياً...';const s={SHAMLAN_LOCAL_BASE_URL:local_base.value,SHAMLAN_LOCAL_MODEL:local_model.value};
+for(let i=1;i<=3;i++){s['SHAMLAN_ADVISOR_'+i+'_NAME']=document.getElementById('a'+i+'_name').value;s['SHAMLAN_ADVISOR_'+i+'_BASE_URL']=document.getElementById('a'+i+'_base').value;s['SHAMLAN_ADVISOR_'+i+'_MODEL']=document.getElementById('a'+i+'_model').value;s['SHAMLAN_ADVISOR_'+i+'_API_KEY']=document.getElementById('a'+i+'_key').value}
+try{show(await post('configure',s));for(let i=1;i<=3;i++)document.getElementById('a'+i+'_key').value=''}catch(e){out.textContent='تعذر الحفظ: '+e.message}}
+async function testModels(){const out=document.getElementById('out');out.textContent='جارٍ اختبار الاتصال...';try{show(await post('test-models'))}catch(e){out.textContent='فشل الاختبار: '+e.message}}
+</script></html>"""
 
 def create_server(host: str = "127.0.0.1", port: int = 8080,
                   core: ShamlanCore | None = None, token: str = "") -> ThreadingHTTPServer:
@@ -38,7 +71,8 @@ def create_server(host: str = "127.0.0.1", port: int = 8080,
                 self._send(401,b"unauthorized","text/plain")
                 return
             allowed={"/api/ask","/api/research","/api/status","/api/memory","/api/tool",
-                     "/api/learn","/api/run","/api/remember","/api/rollback","/api/history","/api/doctor"}
+                     "/api/learn","/api/run","/api/remember","/api/rollback","/api/history","/api/doctor",
+                     "/api/configure","/api/test-models"}
             if self.path not in allowed:
                 self._send(404,b'{"error":"not found"}',"application/json")
                 return
@@ -52,7 +86,25 @@ def create_server(host: str = "127.0.0.1", port: int = 8080,
                 text=body.get("text","")
                 if not isinstance(text,str):
                     raise ValueError("text must be string")
-                if self.path in {"/api/ask","/api/tool"}:
+                if self.path=="/api/configure":
+                    result=save_model_settings(body)
+                elif self.path=="/api/test-models":
+                    results=[]
+                    for advisor in configured_advisors():
+                        try:
+                            advisor.consult("Reply with READY only.")
+                            results.append({"name":advisor.name,"ok":True})
+                        except Exception as exc:
+                            results.append({"name":advisor.name,"ok":False,"error":type(exc).__name__})
+                    local_model=os.getenv("SHAMLAN_LOCAL_MODEL","").strip()
+                    if local_model:
+                        try:
+                            LocalModel(os.getenv("SHAMLAN_LOCAL_BASE_URL","http://127.0.0.1:11434/v1"),local_model,timeout=8).generate("Reply with READY only.","")
+                            results.append({"name":"local-model","ok":True})
+                        except Exception as exc:
+                            results.append({"name":"local-model","ok":False,"error":type(exc).__name__})
+                    result={"results":results,"configured":len(results),"ok":bool(results) and all(x["ok"] for x in results)}
+                elif self.path in {"/api/ask","/api/tool"}:
                     result=app_core.ask(text)
                 elif self.path=="/api/remember":
                     fields=[x.strip() for x in text.split("|",2)]
