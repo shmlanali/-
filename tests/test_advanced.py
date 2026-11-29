@@ -22,6 +22,8 @@ class ExtendedMemoryTests(unittest.TestCase):
             items = memory.retrieve_context("language")
             self.assertTrue(any("Arabic" in item["text"] for item in items))
             self.assertIn("semantic_memory", memory.stats())
+            memory.add_experience("workflow deployment", "success", {"version":"v2"})
+            self.assertTrue(any(item["kind"]=="past_experience" for item in memory.retrieve_context("workflow")))
 
     def test_survival_and_error_resolution(self):
         with tempfile.TemporaryDirectory() as directory:
