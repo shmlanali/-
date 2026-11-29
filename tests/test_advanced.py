@@ -19,6 +19,32 @@ from shamlan_ai.web import serve, create_server
 from shamlan_ai.workspace import Workspace
 
 
+
+class WorkflowChainingTests(unittest.TestCase):
+    def test_later_step_receives_previous_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            workflow = {"name":"explain-calc","description":"calculate then explain","steps":[
+                {"tool":"calculator.evaluate","input":"2+2"},
+                {"tool":"language.generate","input":"Explain result {{step1}} in context of {{input}}"}
+            ]}
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value="The answer is four") as generate:
+                engine = WorkflowEngine(core)
+                engine._dry_run(workflow)
+                skill_id = core.memory.add_skill("explain-calc","calculate then explain",json.dumps(workflow))
+                core.memory.review_skill(skill_id,True)
+                result = engine.run("explain-calc","a simple addition")
+            self.assertEqual(result["outputs"][0]["result"],4)
+            self.assertIn("4",generate.call_args.args[0])
+            self.assertIn("a simple addition",generate.call_args.args[0])
+
+    def test_workflow_cannot_reference_future_or_current_steps(self):
+        with self.assertRaises(ValueError):
+            validate_workflow({"name":"bad","description":"forward ref","steps":[
+                {"tool":"calculator.evaluate","input":"{{step2}}"},
+                {"tool":"calculator.evaluate","input":"2+2"}
+            ]})
+
 class WorkspaceTests(unittest.TestCase):
     def test_create_read_and_list_within_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
