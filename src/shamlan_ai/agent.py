@@ -20,8 +20,10 @@ class AnswerEngine:
         known = self.memory.search(q, verified_only=True)[:6]
         history = self.memory.short_history(session_id, 12)
         owner_notes = self.memory.owner_notes(20)
+        layered_memory = self.memory.retrieve_context(q, limit=10)
         context = {
             "verified_memory": [{"title": x["title"], "content": x["content"], "sources": x["sources"]} for x in known],
+            "retrieved_multilayer_memory": layered_memory,
             "recent_dialogue": [{"role": x["role"], "content": x["content"]} for x in history[-8:]],
             "owner_preferences": [x["note"] for x in owner_notes[:10]],
         }
