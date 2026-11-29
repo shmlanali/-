@@ -8,9 +8,10 @@ from .evaluation import run_tests,validate_candidate
 from .learning import LearningMemory
 from .evolution import apply_candidate, restore_extension
 from .workflows import WorkflowEngine
+from .local_models import list_local_models, install_model, activate_model
 
 HELP="""Commands: ask <text> | research <text> | memory [query] | advisors [question]
-status | doctor | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py> | rollback-extension <data/evolution_backups/file.bak> <extensions/target.py>
+models | install-model <model-id> | use-model <model-id>\nstatus | doctor | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py> | rollback-extension <data/evolution_backups/file.bak> <extensions/target.py>
 tool < /calc expression | /research query | /memory query | /status | /note text >\nerrors [query] | survival [query] | skills [query] | learn-skill name | description | procedure
 remember category | key | value | skill-review <id> approve|reject | skill-rollback <name> | skill-history <name> | learn-task <request> | run-skill <name> | remember category | key | value | note <text> | pending | review <id> approve|reject | help | exit
 الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، أخطاء، نجاة، توجيه، انتظار، راجع
@@ -44,6 +45,9 @@ def execute(core:ShamlanCore,parts:list[str])->str:
             try:responses.append(advisor.consult(arg))
             except RuntimeError as exc: print(str(exc))
         return json.dumps(compare_advice(responses),ensure_ascii=False,indent=2)
+    if cmd=="models":return json.dumps(list_local_models(),ensure_ascii=False,indent=2)
+    if cmd=="install-model":return json.dumps(install_model(arg),ensure_ascii=False,indent=2)
+    if cmd=="use-model":return json.dumps(activate_model(arg),ensure_ascii=False,indent=2)
     if cmd=="status":return json.dumps(core.status(),ensure_ascii=False,indent=2)
     if cmd=="doctor":return json.dumps(core.doctor(),ensure_ascii=False,indent=2)
     if cmd=="evaluate":return json.dumps(run_tests(),ensure_ascii=False,indent=2)
