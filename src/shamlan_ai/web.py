@@ -9,6 +9,7 @@ from .workflows import WorkflowEngine
 from .advisors import load_env_file, configured_advisors
 from .brain import LocalModel
 from .settings import save_model_settings
+from .local_models import list_local_models, install_model, activate_model
 
 PAGE="""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHAMLAN AI</title>
 <style>
@@ -22,6 +23,12 @@ button{background:#a8c7fa;color:#172033;border:0;border-radius:18px;padding:11px
 .hint{color:#aaa;font-size:13px;margin:8px 0}.section{font-weight:700;margin:8px 0 14px}
 </style>
 <div class="app"><div class="brand">مرحباً، أنا SHAMLAN AI</div><div class="sub">ذاكرة متعددة الطبقات، بحث موثق، ونماذج استشارية قابلة للربط.</div>
+<div class="panel"><div class="section">مكتبة الذكاء المحلي — يعمل بعد التنزيل دون إنترنت</div>
+<p class="hint">نزّل أوزان النموذج مرة واحدة أثناء توفر الإنترنت. بعد اكتمال التنزيل يعمل النموذج محلياً عبر Ollama دون API أو اتصال خارجي. الأوزان تحفظ في مخزن Ollama خارج GitHub ولا تُضاف إلى المستودع.</p>
+<div class="actions"><button onclick="loadLocalModels()">عرض النماذج المثبتة والمتاحة</button></div>
+<div class="grid"><label>اختر نموذجاً محلياً<select id="model_choice"><option value="qwen3.5:4b">Qwen 3.5 4B — متوازن (نحو 3.3 GB)</option><option value="qwen3.5:0.8b">Qwen 3.5 0.8B — خفيف (نحو 1.2 GB)</option><option value="qwen3.5:2b">Qwen 3.5 2B — خفيف (نحو 2.7 GB)</option><option value="qwen3.5:9b">Qwen 3.5 9B — أقوى (نحو 6.6 GB)</option><option value="qwen3.5:27b">Qwen 3.5 27B — للأجهزة القوية (نحو 17 GB)</option></select></label></div>
+<div class="actions"><button onclick="installLocalModel()">تنزيل النموذج</button><button onclick="activateLocalModel()">اعتماد النموذج في SHAMLAN</button></div>
+<div class="hint">يجب تثبيت Ollama وتشغيله أولاً. التنزيل يحتاج إنترنت ومساحة تخزين؛ لا تختَر نموذجاً أكبر من ذاكرة بيئة التشغيل.</div></div>
 <div class="panel"><div class="section">إعداد النماذج والاتصال</div>
 <p class="hint">أدخل بيانات مزود متوافق مع OpenAI API. عنوان Base URL عادة ينتهي بـ /v1. تحفظ المفاتيح في ملف .env المحلي المستثنى من Git، ولا تظهر في نتائج الفحص.</p>
 <div class="section">النموذج المحلي (اختياري)</div>
@@ -46,6 +53,9 @@ async function configure(){const out=document.getElementById('out');out.textCont
 for(let i=1;i<=3;i++){s['SHAMLAN_ADVISOR_'+i+'_NAME']=document.getElementById('a'+i+'_name').value;s['SHAMLAN_ADVISOR_'+i+'_BASE_URL']=document.getElementById('a'+i+'_base').value;s['SHAMLAN_ADVISOR_'+i+'_MODEL']=document.getElementById('a'+i+'_model').value;s['SHAMLAN_ADVISOR_'+i+'_API_KEY']=document.getElementById('a'+i+'_key').value}
 try{show(await post('configure',s));for(let i=1;i<=3;i++)document.getElementById('a'+i+'_key').value=''}catch(e){out.textContent='تعذر الحفظ: '+e.message}}
 async function testModels(){const out=document.getElementById('out');out.textContent='جارٍ اختبار الاتصال...';try{show(await post('test-models'))}catch(e){out.textContent='فشل الاختبار: '+e.message}}
+async function loadLocalModels(){const out=document.getElementById('out');out.textContent='جارٍ فحص Ollama والنماذج...';try{show(await post('models'))}catch(e){out.textContent='تعذر الفحص: '+e.message}}
+async function installLocalModel(){const out=document.getElementById('out');const model=document.getElementById('model_choice').value;out.textContent='جارٍ تنزيل '+model+'؛ اترك الصفحة مفتوحة حتى يكتمل التنزيل...';try{show(await post('models/install',{text:model}))}catch(e){out.textContent='فشل التنزيل: '+e.message}}
+async function activateLocalModel(){const out=document.getElementById('out');const model=document.getElementById('model_choice').value;out.textContent='جارٍ اعتماد '+model+' كنموذج SHAMLAN المحلي...';try{show(await post('models/activate',{text:model}))}catch(e){out.textContent='تعذر الاعتماد: '+e.message}}
 </script></html>"""
 
 def create_server(host: str = "127.0.0.1", port: int = 8080,
@@ -72,7 +82,7 @@ def create_server(host: str = "127.0.0.1", port: int = 8080,
                 return
             allowed={"/api/ask","/api/research","/api/status","/api/memory","/api/tool",
                      "/api/learn","/api/run","/api/remember","/api/rollback","/api/history","/api/doctor",
-                     "/api/configure","/api/test-models"}
+                     "/api/configure","/api/test-models","/api/models","/api/models/install","/api/models/activate"}
             if self.path not in allowed:
                 self._send(404,b'{"error":"not found"}',"application/json")
                 return
@@ -86,7 +96,13 @@ def create_server(host: str = "127.0.0.1", port: int = 8080,
                 text=body.get("text","")
                 if not isinstance(text,str):
                     raise ValueError("text must be string")
-                if self.path=="/api/configure":
+                if self.path=="/api/models":
+                    result=list_local_models()
+                elif self.path=="/api/models/install":
+                    result=install_model(text)
+                elif self.path=="/api/models/activate":
+                    result=activate_model(text)
+                elif self.path=="/api/configure":
                     result=save_model_settings(body)
                 elif self.path=="/api/test-models":
                     results=[]
