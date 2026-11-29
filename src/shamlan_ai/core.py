@@ -4,6 +4,9 @@ from .memory import MemoryStore
 from .verification import assess_claim
 from .agent import AnswerEngine
 from .tools import TaskRouter
+from .advisors import configured_advisors
+from .learning import LearningMemory
+import os
 
 class ShamlanCore:
     def __init__(self, memory: MemoryStore | None = None) -> None:
@@ -58,5 +61,15 @@ class ShamlanCore:
         return item_id, review.confidence, review.reasons
 
     def status(self) -> dict[str, object]:
-        return {"version":"0.3.0","memory":self.memory.stats(),
-                "policy":"owner-directed; external model outputs remain untrusted; explicit review required"}
+        advisors = configured_advisors()
+        learning = LearningMemory(self.memory.path).recall("", 100)
+        return {
+            "version":"0.4.0",
+            "model_configured":bool(os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()),
+            "advisor_count":len(advisors),
+            "active_skills":len(self.memory.search_skills(active_only=True, limit=1000)),
+            "memory":self.memory.stats(),
+            "learning":{"error_records":len(learning["errors"]),"survival_records":len(learning["survival"])},
+            "available_tools":["calculator.evaluate","memory.search","research.search","status.read","owner.note","workflow.run"],
+            "policy":"owner-directed; external model outputs remain untrusted; workflow tools are allow-listed",
+        }
