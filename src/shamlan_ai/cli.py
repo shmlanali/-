@@ -10,13 +10,13 @@ from .evolution import apply_candidate
 from .workflows import WorkflowEngine
 
 HELP="""Commands: ask <text> | research <text> | memory [query] | advisors [question]
-status | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py>
+status | doctor | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py>
 tool < /calc expression | /research query | /memory query | /status | /note text >\nerrors [query] | survival [query] | skills [query] | learn-skill name | description | procedure
 skill-review <id> approve|reject | skill-rollback <name> | skill-history <name> | learn-task <request> | run-skill <name> | note <text> | pending | review <id> approve|reject | help | exit
 الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، أخطاء، نجاة، توجيه، انتظار، راجع
 """
 ALIASES={"اسأل":"ask","اسال":"ask","ابحث":"research","ذاكرة":"memory","مستشارون":"advisors",
-         "حالة":"status","أداة":"tool","اداة":"tool","قيّم":"evaluate","قيم":"evaluate","حسّن":"improve","حسن":"improve",
+         "حالة":"status","فحص":"doctor","أداة":"tool","اداة":"tool","قيّم":"evaluate","قيم":"evaluate","حسّن":"improve","حسن":"improve",
          "طوّر":"evolve","طور":"evolve","أخطاء":"errors","اخطاء":"errors","نجاة":"survival",
          "نجاه":"survival","مهارات":"skills","تعلم-مهارة":"learn-skill","راجع-مهارة":"skill-review","تعلم-مهمة":"learn-task","نفذ-مهارة":"run-skill","تراجع-مهارة":"skill-rollback","سجل-مهارة":"skill-history","توجيه":"note","انتظار":"pending","راجع":"review"}
 
@@ -45,6 +45,7 @@ def execute(core:ShamlanCore,parts:list[str])->str:
             except RuntimeError as exc: print(str(exc))
         return json.dumps(compare_advice(responses),ensure_ascii=False,indent=2)
     if cmd=="status":return json.dumps(core.status(),ensure_ascii=False,indent=2)
+    if cmd=="doctor":return json.dumps(core.doctor(),ensure_ascii=False,indent=2)
     if cmd=="evaluate":return json.dumps(run_tests(),ensure_ascii=False,indent=2)
     if cmd=="improve":
         if not arg:return "حدد ملف Python مرشحاً داخل المشروع."
