@@ -12,7 +12,7 @@ shamlan
 shamlan-web
 ```
 
-Open http://127.0.0.1:8080. The web server binds to localhost by default. Do not expose it publicly without authentication, authorization, CSRF protection and TLS.
+Open http://127.0.0.1:8080. The web server binds to localhost by default. Non-loopback binding is refused unless `SHAMLAN_WEB_TOKEN` is set; API clients must send `Authorization: Bearer <token>`. The browser page itself is intended for localhost. For public deployment, place it behind a properly configured reverse proxy with TLS, CSRF protection, rate limits and user authentication.
 
 ## Model configuration
 
