@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import Any
 from .advisors import configured_advisors, compare_advice
 from .research import ResearchEngine
+from .learning import LearningMemory
 
 class AnswerEngine:
     def __init__(self, memory: Any):
         self.memory = memory
+        self.learning = LearningMemory(memory.path)
 
     def answer(self, question: str, session_id: str = "default") -> dict[str, Any]:
         q = question.strip()
@@ -37,6 +39,7 @@ class AnswerEngine:
             except Exception as exc:
                 failures.append(f"{advisor.name}: {type(exc).__name__}")
                 self.memory.add_error(f"advisor_failure:{advisor.name}:{type(exc).__name__}", "Retry later or check endpoint configuration.")
+                self.learning.record_error(f"advisor:{advisor.name}:{type(exc).__name__}", str(exc), "Check endpoint configuration and retry.")
         if not responses:
             answer = (
                 "لم يتم إعداد نموذج لغوي متصل أو تعذر الوصول إليه. الذاكرة والبحث المحلي يعملان، "
@@ -49,7 +52,9 @@ class AnswerEngine:
                 answer += "\n\nتنبيه: توجد اختلافات بين المستشارين؛ لم تُعتمد الإجابات كحقائق."
             answer += "\n\nملاحظة: مخرجات النماذج اقتراحات غير متحققة، وليست حقائق معتمدة."
         self.memory.remember_short(session_id, "assistant", answer)
-        self.memory.add_experience("question_answered", "success" if responses else "no_model", {
+        outcome = "success" if responses else "no_model"
+        self.learning.record_survival("question_answering", outcome, {"advisor_count": len(responses), "memory_hits": len(known)})
+        self.memory.add_experience("question_answered", outcome, {
             "question_length": len(q), "advisor_count": len(responses), "memory_hits": len(known),
             "advisor_failures": failures,
         })
