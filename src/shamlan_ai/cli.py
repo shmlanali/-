@@ -10,13 +10,14 @@ from .evolution import apply_candidate
 
 HELP="""Commands: ask <text> | research <text> | memory [query] | advisors [question]
 status | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py>
-errors [query] | survival [query] | note <text> | pending | review <id> approve|reject | help | exit
+errors [query] | survival [query] | skills [query] | learn-skill name | description | procedure
+skill-review <id> approve|reject | note <text> | pending | review <id> approve|reject | help | exit
 الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، أخطاء، نجاة، توجيه، انتظار، راجع
 """
 ALIASES={"اسأل":"ask","اسال":"ask","ابحث":"research","ذاكرة":"memory","مستشارون":"advisors",
          "حالة":"status","قيّم":"evaluate","قيم":"evaluate","حسّن":"improve","حسن":"improve",
          "طوّر":"evolve","طور":"evolve","أخطاء":"errors","اخطاء":"errors","نجاة":"survival",
-         "نجاه":"survival","توجيه":"note","انتظار":"pending","راجع":"review"}
+         "نجاه":"survival","مهارات":"skills","تعلم-مهارة":"learn-skill","راجع-مهارة":"skill-review","توجيه":"note","انتظار":"pending","راجع":"review"}
 
 def execute(core:ShamlanCore,parts:list[str])->str:
     if not parts:return ""
@@ -56,6 +57,17 @@ def execute(core:ShamlanCore,parts:list[str])->str:
         return json.dumps(result,ensure_ascii=False,indent=2)
     if cmd=="errors":return json.dumps(learning.recall(arg).get("errors",[]),ensure_ascii=False,indent=2)
     if cmd=="survival":return json.dumps(learning.recall(arg).get("survival",[]),ensure_ascii=False,indent=2)
+    if cmd=="skills":return json.dumps(core.memory.search_skills(arg,active_only=False),ensure_ascii=False,indent=2)
+    if cmd=="learn-skill":
+        fields=[x.strip() for x in arg.split("|",2)]
+        if len(fields)!=3 or not all(fields):return "الاستخدام: learn-skill الاسم | الوصف | خطوات الإجراء"
+        skill_id=core.memory.add_skill(fields[0],fields[1],fields[2])
+        return f"تم حفظ المهارة كمرشح رقم {skill_id}. اعتمدها عبر skill-review {skill_id} approve."
+    if cmd=="skill-review":
+        bits=arg.split()
+        if len(bits)!=2 or bits[1] not in {"approve","reject"}:return "الاستخدام: skill-review <id> approve|reject"
+        core.memory.review_skill(int(bits[0]),bits[1]=="approve")
+        return "تم تسجيل قرار مراجعة المهارة."
     if cmd=="note":return core.owner_instruction(arg)
     if cmd=="pending":return json.dumps(core.memory.pending(),ensure_ascii=False,indent=2)
     if cmd=="review":
