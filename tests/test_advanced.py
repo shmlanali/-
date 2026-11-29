@@ -131,6 +131,8 @@ class BoundedToolTests(unittest.TestCase):
             self.assertEqual(core.memory.search_skills(active_only=True), [])
             core.memory.review_skill(result["skill_id"], True)
             self.assertEqual(WorkflowEngine(core).run("quick-calc", "6*7")["outputs"][0]["result"], 42)
+            invoked = core.ask("نفذ مهارة quick-calc|9*9")
+            self.assertEqual(invoked["answer"]["result"]["outputs"][0]["result"], 81)
 
     def test_approved_workflow_runs_only_allowlisted_steps(self):
         with tempfile.TemporaryDirectory() as directory:
