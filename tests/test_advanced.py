@@ -213,7 +213,7 @@ class BoundedToolTests(unittest.TestCase):
             with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value=generated):
                 result = core.ask("نفذ مهمة 12 * (3 + 2)")
             self.assertEqual(result["mode"], "tool-executed")
-            self.assertEqual(result["answer"]["result"]["result"]["outputs"][0]["result"], 60)
+            self.assertEqual(result["answer"]["result"]["outputs"][0]["result"], 60)
 
     def test_core_routes_explicit_calculation(self):
         with tempfile.TemporaryDirectory() as directory:
