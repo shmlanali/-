@@ -89,6 +89,10 @@ def restore_extension(backup: str | Path, target: str | Path, root: str | Path =
             else: destination.unlink(missing_ok=True)
             return {"restored":False,"rolled_back":True,"reason":"restored version failed regression tests","tests":after}
         return {"restored":True,"target":str(destination.relative_to(base)),"backup":str(backup_path.relative_to(base)),"tests":after}
+    except Exception:
+        if current and current.exists(): shutil.copy2(current,destination)
+        else: destination.unlink(missing_ok=True)
+        raise
     finally:
         staged.unlink(missing_ok=True)
         if current and current.exists(): current.unlink()
