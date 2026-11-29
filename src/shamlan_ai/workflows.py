@@ -103,19 +103,28 @@ class WorkflowEngine:
         skill = next((x for x in matches if x["name"] == name), None)
         if not skill:
             raise KeyError(f"No approved workflow named {name}")
-        workflow = validate_workflow(json.loads(skill["procedure"]))
-        outputs = []
-        for index, step in enumerate(workflow["steps"], 1):
-            argument = step["input"].replace("{{input}}", user_input)
-            tool = step["tool"]
-            if tool == "calculator.evaluate":
-                result = safe_calculate(argument)
-            elif tool == "memory.search":
-                result = self.core.memory.retrieve_context(argument, limit=20)
-            elif tool == "research.search":
-                result = ResearchEngine(self.core.memory).search(argument)
-            else:
-                result = self.core.status()
-            outputs.append({"step": index, "tool": tool, "result": result})
-        self.core.memory.add_experience("workflow executed", "success", {"name": name, "steps": len(outputs)})
-        return {"workflow": name, "ok": True, "outputs": outputs}
+        try:
+            workflow = validate_workflow(json.loads(skill["procedure"]))
+            outputs = []
+            for index, step in enumerate(workflow["steps"], 1):
+                argument = step["input"].replace("{{input}}", user_input)
+                tool = step["tool"]
+                if tool == "calculator.evaluate":
+                    result = safe_calculate(argument)
+                elif tool == "memory.search":
+                    result = self.core.memory.retrieve_context(argument, limit=20)
+                elif tool == "research.search":
+                    result = ResearchEngine(self.core.memory).search(argument)
+                else:
+                    result = self.core.status()
+                outputs.append({"step": index, "tool": tool, "result": result})
+            self.core.memory.record_skill_outcome(name, True)
+            self.core.memory.add_experience("workflow executed", "success", {"name": name, "steps": len(outputs)})
+            LearningMemory(self.core.memory.path).record_survival("workflow_execution:" + name, "success", {"steps":len(outputs)})
+            return {"workflow": name, "ok": True, "outputs": outputs}
+        except Exception as exc:
+            self.core.memory.record_skill_outcome(name, False)
+            self.core.memory.add_error("workflow_execution:" + name + ":" + type(exc).__name__, str(exc))
+            LearningMemory(self.core.memory.path).record_error("workflow_execution:" + name + ":" + type(exc).__name__, str(exc))
+            LearningMemory(self.core.memory.path).record_survival("workflow_execution:" + name, "failed", {"error":type(exc).__name__})
+            raise
