@@ -154,6 +154,16 @@ class BoundedToolTests(unittest.TestCase):
             context = core.memory.retrieve_context("language")
             self.assertTrue(any("Arabic" in item["text"] for item in context))
 
+
+    def test_doctor_reports_core_readiness_without_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":""}), patch("shamlan_ai.core.configured_advisors", return_value=[]):
+                result = core.doctor()
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["checks"]["sqlite"]["ok"])
+            self.assertFalse(result["checks"]["language_model"]["configured"])
+
     def test_core_routes_explicit_calculation(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
