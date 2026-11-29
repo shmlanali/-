@@ -12,7 +12,7 @@ from .advisors import load_env_file
 PAGE="""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHAMLAN AI</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#131314;color:#e3e3e3;font:16px system-ui;display:flex;min-height:100vh;justify-content:center}.app{width:min(850px,94%);padding:8vh 0}.brand{font-size:38px;font-weight:650;background:linear-gradient(90deg,#8ab4f8,#c58af9);color:transparent;background-clip:text}.sub{color:#aaa;margin:12px 0 38px}.panel{background:#1e1f20;border:1px solid #333;border-radius:26px;padding:18px}textarea{width:100%;background:transparent;color:#eee;border:0;resize:vertical;min-height:90px;font:inherit;outline:0}button{background:#a8c7fa;color:#172033;border:0;border-radius:20px;padding:11px 22px;font-weight:650;cursor:pointer}.actions{display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap}.result{white-space:pre-wrap;line-height:1.8;margin-top:22px;color:#ddd}.hint{color:#999;font-size:13px;margin-top:24px}</style>
 <div class="app"><div class="brand">مرحباً، أنا SHAMLAN AI</div><div class="sub">عقل محلي اختياري + ذاكرة متعددة الطبقات + بحث موثق. المستشارون مصادر اقتراح وليسو سلطة اعتماد.</div>
-<div class="panel"><textarea id="q" placeholder="اكتب سؤالك أو هدفك هنا..."></textarea><div class="actions"><button onclick="send('ask')">اسأل</button><button onclick="send('research')">ابحث في المصادر</button><button onclick="send('status')">حالة النظام</button><button onclick="send('memory')">الذاكرة</button><button onclick="send('tool')">نفّذ أداة</button><button onclick="send('learn')">تعلّم مهمة</button><button onclick="send('run')">شغّل سير عمل</button><button onclick="send('remember')">احفظ في الذاكرة</button></div></div><div id="out" class="result"></div><div class="hint">لا تُرسل مفاتيح أو أسرار إلى المستشارين. لا تُعتمد المعلومات تلقائياً.</div></div>
+<div class="panel"><textarea id="q" placeholder="اكتب سؤالك أو هدفك هنا..."></textarea><div class="actions"><button onclick="send('ask')">اسأل</button><button onclick="send('research')">ابحث في المصادر</button><button onclick="send('status')">حالة النظام</button><button onclick="send('doctor')">فحص النظام</button><button onclick="send('memory')">الذاكرة</button><button onclick="send('tool')">نفّذ أداة</button><button onclick="send('learn')">تعلّم مهمة</button><button onclick="send('run')">شغّل سير عمل</button><button onclick="send('remember')">احفظ في الذاكرة</button></div></div><div id="out" class="result"></div><div class="hint">لا تُرسل مفاتيح أو أسرار إلى المستشارين. لا تُعتمد المعلومات تلقائياً.</div></div>
 <script>async function send(action){let q=document.getElementById('q').value;let out=document.getElementById('out');out.textContent='جارٍ التنفيذ...';try{let r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q})});let d=await r.json();out.textContent=JSON.stringify(d,null,2)}catch(e){out.textContent='تعذر الاتصال بالنواة: '+e}}</script></html>"""
 
 def serve(host:str|None=None,port:int|None=None)->None:
@@ -32,7 +32,7 @@ def serve(host:str|None=None,port:int|None=None)->None:
         def do_POST(self)->None:
             if host not in {"127.0.0.1","localhost","::1"} and self.headers.get("Authorization") != "Bearer " + token:
                 self._send(401,b"unauthorized","text/plain");return
-            if self.path not in {"/api/ask","/api/research","/api/status","/api/memory","/api/tool","/api/learn","/api/run","/api/remember","/api/rollback","/api/history"}:self._send(404,b'{"error":"not found"}',"application/json");return
+            if self.path not in {"/api/ask","/api/research","/api/status","/api/memory","/api/tool","/api/learn","/api/run","/api/remember","/api/rollback","/api/history","/api/doctor"}:self._send(404,b'{"error":"not found"}',"application/json");return
             try:
                 if "application/json" not in self.headers.get("Content-Type",""):
                     raise ValueError("Content-Type must be application/json")
@@ -53,6 +53,7 @@ def serve(host:str|None=None,port:int|None=None)->None:
                     core.memory.rollback_skill(text.strip())
                     result={"ok":True,"message":"previous workflow version restored"}
                 elif self.path=="/api/history":result=core.memory.skill_history(text.strip())
+                elif self.path=="/api/doctor":result=core.doctor()
                 elif self.path=="/api/research":result=ResearchEngine(core.memory).search(text)
                 elif self.path=="/api/memory":result={"verified":core.memory.search(text),"context":core.memory.retrieve_context(text,limit=20),"recent_session":core.memory.short_history("default",12),"learning":LearningMemory(core.memory.path).recall(text,10),"counts":core.memory.stats()}
                 else:result=core.status()
