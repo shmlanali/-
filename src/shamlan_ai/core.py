@@ -76,30 +76,39 @@ class ShamlanCore:
             checks["sqlite"] = {"ok":True,"tables":len(self.memory.stats())}
         except Exception as exc:
             checks["sqlite"] = {"ok":False,"error":type(exc).__name__}
-        model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+        cloud_model = os.getenv("SHAMLAN_PRIMARY_MODEL", "").strip()
+        local_model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+        model = cloud_model or local_model
         advisors = configured_advisors()
         if model:
             try:
-                base = os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1")
-                LocalModel(base, model, timeout=8).generate("Reply with READY only.", "")
-                checks["language_model"] = {"configured":True,"reachable":True,"model":model}
+                if cloud_model:
+                    base = os.getenv("SHAMLAN_PRIMARY_BASE_URL", "")
+                    key = os.getenv("SHAMLAN_PRIMARY_API_KEY", "")
+                else:
+                    base = os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1")
+                    key = ""
+                LocalModel(base, model, timeout=8, api_key=key).generate("Reply with READY only.", "")
+                checks["language_model"] = {"configured":True,"reachable":True,"model":model,
+                                            "kind":"cloud-primary" if cloud_model else "local"}
             except Exception as exc:
                 checks["language_model"] = {"configured":True,"reachable":False,"model":model,"error":type(exc).__name__}
         else:
-            checks["language_model"] = {"configured":False,"reachable":False,"note":"Set SHAMLAN_LOCAL_MODEL and SHAMLAN_LOCAL_BASE_URL."}
+            checks["language_model"] = {"configured":False,"reachable":False,"note":"Configure a cloud primary or local model."}
         checks["advisors"] = {"configured":len(advisors)}
         checks["web"] = {"host":os.getenv("SHAMLAN_WEB_HOST","127.0.0.1"),
                          "remote_token_configured":bool(os.getenv("SHAMLAN_WEB_TOKEN","").strip())}
         checks["workflow_engine"] = {"ok":True,"allowed_tools":5}
         return {"ok":bool(checks["sqlite"]["ok"]),"checks":checks,
-                "next_step":None if model or advisors else "Configure SHAMLAN_LOCAL_MODEL or at least one advisor endpoint."}
+                "next_step":None if model or advisors else "Configure a cloud primary model or at least one advisor endpoint."}
 
     def status(self) -> dict[str, object]:
         advisors = configured_advisors()
         learning = LearningMemory(self.memory.path).recall("", 100)
         return {
             "version":"0.6.0",
-            "model_configured":bool(os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()),
+            "model_configured":bool(os.getenv("SHAMLAN_PRIMARY_MODEL", "").strip() or os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()),
+            "cloud_primary_configured":bool(os.getenv("SHAMLAN_PRIMARY_MODEL", "").strip()),
             "advisor_count":len(advisors),
             "active_skills":len(self.memory.search_skills(active_only=True, limit=1000)),
             "memory":self.memory.stats(),
