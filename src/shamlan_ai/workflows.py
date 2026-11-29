@@ -11,8 +11,9 @@ from .tools import safe_calculate
 from .research import ResearchEngine
 from .advisors import load_env_file, configured_advisors
 from .learning import LearningMemory
+from .workspace import Workspace
 
-ALLOWED_TOOLS = {"calculator.evaluate", "memory.search", "research.search", "status.read", "language.generate"}
+ALLOWED_TOOLS = {"calculator.evaluate", "memory.search", "research.search", "status.read", "language.generate", "workspace.read", "workspace.list", "workspace.create"}
 MAX_STEPS = 8
 
 def validate_workflow(value: Any) -> dict[str, Any]:
@@ -69,6 +70,12 @@ class WorkflowEngine:
                 LocalModel(os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model, timeout=20).generate(
                     "Perform this language task on the sample input and reply briefly: " + argument, ""
                 )
+            elif tool == "workspace.read":
+                Workspace().resolve(argument)
+            elif tool == "workspace.list":
+                Workspace().resolve(argument, allow_root=True)
+            elif tool == "workspace.create":
+                Workspace().validate_create(argument)
 
     def propose(self, request: str) -> dict[str, Any]:
         import os
@@ -80,7 +87,7 @@ class WorkflowEngine:
         prompt = (
             "Create a declarative JSON workflow for this user request. Return JSON only with keys "
             "name, description, steps. Each step has tool and input. Allowed tools only: "
-            "calculator.evaluate, memory.search, research.search, status.read, language.generate. "
+            "calculator.evaluate, memory.search, research.search, status.read, language.generate, workspace.read, workspace.list, workspace.create. "
             "Use {{input}} as the user-supplied value. Max 8 steps. Never include code, shell commands, "
             "file operations, credentials, or unlisted tools. Request: " + request
         )
@@ -135,6 +142,12 @@ class WorkflowEngine:
                     result = LocalModel(
                         os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model
                     ).generate(argument, "")
+                elif tool == "workspace.read":
+                    result = Workspace().read(argument)
+                elif tool == "workspace.list":
+                    result = Workspace().list(argument)
+                elif tool == "workspace.create":
+                    result = Workspace().create(argument)
                 else:
                     result = self.core.status()
                 outputs.append({"step": index, "tool": tool, "result": result})
