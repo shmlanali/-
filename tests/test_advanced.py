@@ -109,6 +109,14 @@ class BoundedToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             safe_calculate("__import__('os').system('id')")
 
+
+    def test_owner_can_write_durable_semantic_memory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            self.assertIn("تم حفظ", core.remember("preference","language","Arabic"))
+            context = core.memory.retrieve_context("language")
+            self.assertTrue(any("Arabic" in item["text"] for item in context))
+
     def test_core_routes_explicit_calculation(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
