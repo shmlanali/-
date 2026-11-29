@@ -234,6 +234,19 @@ class BoundedToolTests(unittest.TestCase):
             saved = core.memory.search_skills("researcher")[0]
             self.assertEqual(saved["failure_count"], 1)
 
+
+    def test_workflow_manual_approval_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            generated = '{"name":"manual-calc","description":"manual review","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}'
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake","SHAMLAN_AUTO_APPROVE_WORKFLOWS":"false"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value=generated):
+                result = WorkflowEngine(core).propose("calculate")
+            self.assertEqual(result["status"], "candidate")
+            with self.assertRaises(KeyError):
+                WorkflowEngine(core).run("manual-calc","2+2")
+            core.memory.review_skill(result["skill_id"], True)
+            self.assertEqual(WorkflowEngine(core).run("manual-calc","2+2")["outputs"][0]["result"], 4)
+
     def test_approved_workflow_runs_only_allowlisted_steps(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
