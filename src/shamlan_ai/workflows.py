@@ -9,6 +9,8 @@ from typing import Any
 from .brain import LocalModel
 from .tools import safe_calculate
 from .research import ResearchEngine
+from .advisors import load_env_file
+from .learning import LearningMemory
 
 ALLOWED_TOOLS = {"calculator.evaluate", "memory.search", "research.search", "status.read"}
 MAX_STEPS = 8
@@ -49,7 +51,9 @@ class WorkflowEngine:
         self.core = core
 
     def propose(self, request: str) -> dict[str, Any]:
-        model = __import__("os").getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+        import os
+        load_env_file()
+        model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
         if not model:
             raise RuntimeError("Configure SHAMLAN_LOCAL_MODEL before asking SHAMLAN to generate a workflow.")
         prompt = (
@@ -59,15 +63,23 @@ class WorkflowEngine:
             "Use {{input}} as the user-supplied value. Max 8 steps. Never include code, shell commands, "
             "file operations, credentials, or unlisted tools. Request: " + request
         )
-        generated = LocalModel(
-            __import__("os").getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model
-        ).generate(prompt, "")
-        workflow = validate_workflow(extract_json(generated))
-        skill_id = self.core.memory.add_skill(
-            workflow["name"], workflow["description"], json.dumps(workflow, ensure_ascii=False)
-        )
-        return {"skill_id": skill_id, "status": "candidate", "workflow": workflow,
-                "message": "تم إنشاء سير عمل مرشح. اجتاز فحص البنية والأدوات المسموحة؛ راجعه ثم اعتمده قبل تشغيله."}
+        try:
+            generated = LocalModel(
+                os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model
+            ).generate(prompt, "")
+            workflow = validate_workflow(extract_json(generated))
+            skill_id = self.core.memory.add_skill(
+                workflow["name"], workflow["description"], json.dumps(workflow, ensure_ascii=False)
+            )
+            self.core.memory.add_experience("workflow proposal", "candidate", {"skill_id":skill_id})
+            LearningMemory(self.core.memory.path).record_survival("workflow_generation", "candidate", {"skill_id":skill_id})
+            return {"skill_id": skill_id, "status": "candidate", "workflow": workflow,
+                    "message": "تم إنشاء سير عمل مرشح. اجتاز فحص البنية والأدوات المسموحة؛ راجعه ثم اعتمده قبل تشغيله."}
+        except Exception as exc:
+            self.core.memory.add_error("workflow_generation:" + type(exc).__name__, str(exc))
+            LearningMemory(self.core.memory.path).record_error("workflow_generation:" + type(exc).__name__, str(exc))
+            LearningMemory(self.core.memory.path).record_survival("workflow_generation", "failed", {"error":type(exc).__name__})
+            raise
 
     def run(self, name: str, user_input: str = "") -> dict[str, Any]:
         matches = self.core.memory.search_skills(name, active_only=True, limit=20)
