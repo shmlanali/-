@@ -13,6 +13,13 @@ class ShamlanCore:
         self.memory = memory or MemoryStore()
         self.answer_engine = AnswerEngine(self.memory)
 
+    def remember(self, category: str, key: str, value: str, confidence: float = 0.8) -> str:
+        if not category.strip() or not key.strip() or not value.strip():
+            raise ValueError("category, key, and value are required")
+        self.memory.remember_semantic(category.strip(), key.strip(), value.strip(),
+                                      confidence=confidence, source="explicit-owner-memory")
+        return "تم حفظ المعلومة في الذاكرة الدلالية."
+
     def owner_instruction(self, instruction: str) -> str:
         text = instruction.strip()
         if not text: return "اكتب الأمر أولاً."
