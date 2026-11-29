@@ -97,19 +97,19 @@ class EvolutionRollbackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             candidate = root / "candidate.py"
-            candidate.write_text("VALUE = 2\\n", encoding="utf-8")
+            candidate.write_text("VALUE = 2\n", encoding="utf-8")
             target = root / "extensions" / "plugin.py"
             target.parent.mkdir()
-            target.write_text("VALUE = 1\\n", encoding="utf-8")
+            target.write_text("VALUE = 1\n", encoding="utf-8")
             with patch("shamlan_ai.evolution.run_tests", return_value={"passed": True}), patch("shamlan_ai.evolution.validate_candidate", return_value={"passed": True}):
                 deployed = apply_candidate(candidate, "extensions/plugin.py", root)
                 self.assertTrue(deployed["applied"])
                 backup = root / deployed["backup"]
                 self.assertTrue(backup.is_file())
-                self.assertEqual(target.read_text(encoding="utf-8"), "VALUE = 2\\n")
+                self.assertEqual(target.read_text(encoding="utf-8"), "VALUE = 2\n")
                 restored = restore_extension(deployed["backup"], "extensions/plugin.py", root)
             self.assertTrue(restored["restored"])
-            self.assertEqual(target.read_text(encoding="utf-8"), "VALUE = 1\\n")
+            self.assertEqual(target.read_text(encoding="utf-8"), "VALUE = 1\n")
 
 
 
