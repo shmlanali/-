@@ -24,15 +24,15 @@ For local inference, set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and 
 - `research <query>`: query Wikipedia, Crossref, OpenAlex, arXiv and GitHub; source URLs and access timestamps are retained.
 - `/calc 12*(4+3)` or `احسب 12*(4+3)`: bounded arithmetic evaluator.
 - `/memory <query>`, `/research <query>`, `/status`, `/note <text>`: explicit tools. No arbitrary shell or Python execution is exposed.
-- `learn-task <request>`: ask the configured local model to generate a declarative workflow. Generated workflow JSON is validated against an allow-list and stored as a candidate.
-- `skill-review <id> approve|reject`: owner approves or rejects the workflow. `run-skill <name> | <input>` runs only an approved workflow. Allowed steps: calculator, memory search, public research, and status.
+- `learn-task <request>`: ask the configured local model to generate a declarative workflow. Generated workflow JSON is validated against an allow-list and dry-run checked. By default, a successful workflow is activated automatically (`SHAMLAN_AUTO_APPROVE_WORKFLOWS=true`); set it to `false` to require owner approval.
+- `skill-review <id> approve|reject`: owner approves or rejects a candidate when auto-approval is disabled. `skill-history <name>` and `skill-rollback <name>` inspect/restore previous versions. `run-skill <name> | <input>` runs only an approved workflow. Allowed steps: calculator, memory search, public research, and status.
 - `learn-skill name | description | procedure`: store a manually defined reusable skill. `skills [query]` lists saved skills.
 - `memory`, `errors`, `survival`: inspect short-term, verified, semantic, owner, error, experience, skill, and survival memory.
 - `pending`, `review <id> approve|reject`: owner-controlled factual knowledge review.
 - `status`, `evaluate`, `improve <candidate.py>`.
 - `evolve <candidate.py> <extensions/target.py>`: transactional Python extension replacement. It requires baseline tests, syntax validation, and post-deployment tests; failed tests restore the prior file. Protected core files cannot be targeted.
 
-The web UI exposes ask, research, status, memory, explicit memory saving, bounded tool execution, workflow proposal and workflow execution endpoints. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
+The web UI exposes ask, research, status, memory, explicit memory saving, bounded tool execution, workflow proposal/execution, and workflow history/rollback endpoints. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
 
 ## Memory and learning
 
