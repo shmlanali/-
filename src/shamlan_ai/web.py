@@ -7,6 +7,7 @@ from .core import ShamlanCore
 from .research import ResearchEngine
 from .learning import LearningMemory
 from .workflows import WorkflowEngine
+from .advisors import load_env_file
 
 PAGE="""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHAMLAN AI</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#131314;color:#e3e3e3;font:16px system-ui;display:flex;min-height:100vh;justify-content:center}.app{width:min(850px,94%);padding:8vh 0}.brand{font-size:38px;font-weight:650;background:linear-gradient(90deg,#8ab4f8,#c58af9);color:transparent;background-clip:text}.sub{color:#aaa;margin:12px 0 38px}.panel{background:#1e1f20;border:1px solid #333;border-radius:26px;padding:18px}textarea{width:100%;background:transparent;color:#eee;border:0;resize:vertical;min-height:90px;font:inherit;outline:0}button{background:#a8c7fa;color:#172033;border:0;border-radius:20px;padding:11px 22px;font-weight:650;cursor:pointer}.actions{display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap}.result{white-space:pre-wrap;line-height:1.8;margin-top:22px;color:#ddd}.hint{color:#999;font-size:13px;margin-top:24px}</style>
@@ -15,6 +16,7 @@ PAGE="""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta nam
 <script>async function send(action){let q=document.getElementById('q').value;let out=document.getElementById('out');out.textContent='جارٍ التنفيذ...';try{let r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q})});let d=await r.json();out.textContent=JSON.stringify(d,null,2)}catch(e){out.textContent='تعذر الاتصال بالنواة: '+e}}</script></html>"""
 
 def serve(host:str|None=None,port:int|None=None)->None:
+    load_env_file()
     host=host or os.getenv("SHAMLAN_WEB_HOST","127.0.0.1")
     port=port or int(os.getenv("SHAMLAN_WEB_PORT","8080"))
     token=os.getenv("SHAMLAN_WEB_TOKEN","").strip()
