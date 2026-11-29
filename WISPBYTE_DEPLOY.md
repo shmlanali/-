@@ -1,41 +1,39 @@
 # Deploy SHAMLAN AI on Wispbyte
 
-SHAMLAN AI is a Python web application. Wispbyte supports Python app containers, a configurable startup command, environment variables, and GitHub deployment where enabled.
-
-## 1. Runtime
-
-Create/select a **Python** server. Do not select a Minecraft, Discord-only, or database image. Connect this repository:
+SHAMLAN AI is a Python application. Select a **Python** server and deploy this repository's `main` branch:
 
 `https://github.com/shmlanali/-`
 
-Pull/deploy the `main` branch.
+## Startup command
 
-## 2. Startup command
-
-Set the startup command to:
+The current Wispbyte startup template runs `python /home/container/server.py`. This repository now includes that entry point. Keep the startup command as:
 
 ```bash
-python -m pip install --upgrade pip && python -m pip install -e . && SHAMLAN_WEB_HOST=0.0.0.0 SHAMLAN_WEB_PORT=${SERVER_PORT:-8080} shamlan-web
+/usr/local/bin/python /home/container/server.py
 ```
 
-If the panel provides a different allocated port variable, use the exact port shown in the server's networking/startup settings for `SHAMLAN_WEB_PORT`.
+The entry point imports the package directly from `src/`, binds to `0.0.0.0`, and defaults to port `9974`. It also honors `SHAMLAN_WEB_HOST` and `SHAMLAN_WEB_PORT` if Wispbyte requires those variables.
 
-## 3. Required environment variables
+The project uses Python's standard library for its web server; FastAPI and Uvicorn are not required by this entry point.
 
-Set these in **Startup → Environment Variables**:
+## Required environment variable
 
-- `SHAMLAN_WEB_HOST=0.0.0.0`
-- `SHAMLAN_WEB_PORT` = the server's allocated application port
-- `SHAMLAN_WEB_TOKEN` = a long, random secret (at least 32 random characters)
+In Wispbyte's **Startup / Environment Variables** panel, set:
 
-Do not commit the token to GitHub or share it in chat. The hosted browser UI asks for this token on its first API request and keeps it only for the current browser session. API requests are protected by bearer-token authentication.
+- `SHAMLAN_WEB_TOKEN` = a long, random secret of at least 32 random characters.
 
-## 4. Start and verify
+Do not commit this token to GitHub or share it in chat. The hosted browser UI asks for the token on its first API request and keeps it only for the current browser session. Remote API requests are protected by bearer-token authentication.
 
-Start the server and inspect Console/Logs. Open the public application address and enter the token when prompted. The server must listen on the allocated port and on `0.0.0.0`.
+If Wispbyte exposes the allocated port as a required environment variable, set `SHAMLAN_WEB_PORT` to the exact allocated port shown in the panel. Otherwise the entry point defaults to `9974`.
 
-## Important model/runtime limits
+## Verify
 
-The application code and SQLite memory can run on a Python container, but model weights are not included in this Git repository. SHAMLAN needs a separately running compatible inference server (for example, Ollama) or a configured remote model endpoint to generate AI responses. A Wispbyte Python container is not automatically a GPU/model inference service. Do not expect an 8 GB RAM allocation unless that amount is actually shown in this server's resource panel. Wispbyte's published free tier currently lists 512 MB RAM and 1 GB disk; paid allocations depend on the selected plan.
+After deploying the latest `main` commit, restart the server and inspect Console. A successful startup prints:
 
-Never expose the app without setting `SHAMLAN_WEB_TOKEN`.
+`SHAMLAN AI web: http://0.0.0.0:9974`
+
+Then open the server's public address and enter the token when prompted.
+
+## Model runtime limitation
+
+The Python web app and SQLite memory can run in this container, but model weights are not included in this Git repository. To generate AI responses, SHAMLAN needs a separately running compatible inference server (for example, Ollama) or a configured remote model endpoint. A Python hosting container does not automatically provide a GPU or an AI model.
