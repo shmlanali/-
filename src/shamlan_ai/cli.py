@@ -7,17 +7,18 @@ from .research import ResearchEngine
 from .evaluation import run_tests,validate_candidate
 from .learning import LearningMemory
 from .evolution import apply_candidate
+from .workflows import WorkflowEngine
 
 HELP="""Commands: ask <text> | research <text> | memory [query] | advisors [question]
 status | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py>
 tool < /calc expression | /research query | /memory query | /status | /note text >\nerrors [query] | survival [query] | skills [query] | learn-skill name | description | procedure
-skill-review <id> approve|reject | note <text> | pending | review <id> approve|reject | help | exit
+skill-review <id> approve|reject | learn-task <request> | run-skill <name> | note <text> | pending | review <id> approve|reject | help | exit
 الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، أخطاء، نجاة، توجيه، انتظار، راجع
 """
 ALIASES={"اسأل":"ask","اسال":"ask","ابحث":"research","ذاكرة":"memory","مستشارون":"advisors",
          "حالة":"status","أداة":"tool","اداة":"tool","قيّم":"evaluate","قيم":"evaluate","حسّن":"improve","حسن":"improve",
          "طوّر":"evolve","طور":"evolve","أخطاء":"errors","اخطاء":"errors","نجاة":"survival",
-         "نجاه":"survival","مهارات":"skills","تعلم-مهارة":"learn-skill","راجع-مهارة":"skill-review","توجيه":"note","انتظار":"pending","راجع":"review"}
+         "نجاه":"survival","مهارات":"skills","تعلم-مهارة":"learn-skill","راجع-مهارة":"skill-review","تعلم-مهمة":"learn-task","نفذ-مهارة":"run-skill","توجيه":"note","انتظار":"pending","راجع":"review"}
 
 def execute(core:ShamlanCore,parts:list[str])->str:
     if not parts:return ""
@@ -69,6 +70,12 @@ def execute(core:ShamlanCore,parts:list[str])->str:
         if len(bits)!=2 or bits[1] not in {"approve","reject"}:return "الاستخدام: skill-review <id> approve|reject"
         core.memory.review_skill(int(bits[0]),bits[1]=="approve")
         return "تم تسجيل قرار مراجعة المهارة."
+    if cmd=="learn-task":
+        if not arg:return "صف المهمة التي تريد أن يتعلم SHAMLAN تنفيذها."
+        return json.dumps(WorkflowEngine(core).propose(arg),ensure_ascii=False,indent=2)
+    if cmd=="run-skill":
+        bits=arg.split("|",1)
+        return json.dumps(WorkflowEngine(core).run(bits[0].strip(),bits[1].strip() if len(bits)>1 else ""),ensure_ascii=False,indent=2)
     if cmd=="note":return core.owner_instruction(arg)
     if cmd=="pending":return json.dumps(core.memory.pending(),ensure_ascii=False,indent=2)
     if cmd=="review":
