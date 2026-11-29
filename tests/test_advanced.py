@@ -55,7 +55,8 @@ class SkillVersionTests(unittest.TestCase):
             memory.rollback_skill("format")
             restored = memory.search_skills(active_only=True)[0]
             self.assertEqual(restored["description"], "old")
-            self.assertEqual(memory.skill_history("format")[0]["procedure"], '{"version":1}')
+            self.assertEqual(memory.skill_history("format")[0]["procedure"], '{"version":2}')
+            self.assertEqual(memory.skill_history("format")[1]["procedure"], '{"version":1}')
 
 
 class BrainTests(unittest.TestCase):
