@@ -170,6 +170,31 @@ class BoundedToolTests(unittest.TestCase):
             invoked = core.ask("نفذ مهارة quick-calc|9*9")
             self.assertEqual(invoked["answer"]["result"]["outputs"][0]["result"], 81)
 
+
+    def test_successful_workflow_update_replaces_then_rolls_back(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            first = '{"name":"scale","description":"multiply by one","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}'
+            second = '{"name":"scale","description":"multiply by two","steps":[{"tool":"calculator.evaluate","input":"({{input}})*2"}]}'
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake","SHAMLAN_AUTO_APPROVE_WORKFLOWS":"true"}), patch("shamlan_ai.workflows.LocalModel.generate", side_effect=[first,second]):
+                WorkflowEngine(core).propose("scale expression")
+                WorkflowEngine(core).propose("double expression")
+            self.assertEqual(WorkflowEngine(core).run("scale","3+1")["outputs"][0]["result"], 8)
+            core.memory.rollback_skill("scale")
+            self.assertEqual(WorkflowEngine(core).run("scale","3+1")["outputs"][0]["result"], 4)
+
+    def test_invalid_generated_workflow_does_not_replace_active_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            old = {"name":"stable","description":"stable workflow","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}
+            sid = core.memory.add_skill("stable","stable workflow",__import__("json").dumps(old))
+            core.memory.review_skill(sid, True)
+            invalid = '{"name":"stable","description":"unsafe","steps":[{"tool":"shell.exec","input":"bad"}]}'
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value=invalid):
+                with self.assertRaises(ValueError):
+                    WorkflowEngine(core).propose("replace stable workflow")
+            self.assertEqual(WorkflowEngine(core).run("stable","2+2")["outputs"][0]["result"], 4)
+
     def test_approved_workflow_runs_only_allowlisted_steps(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
