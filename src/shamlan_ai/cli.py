@@ -25,7 +25,14 @@ def execute(core:ShamlanCore,parts:list[str])->str:
     if cmd=="help":return HELP
     if cmd=="ask":return json.dumps(core.ask(arg),ensure_ascii=False,indent=2)
     if cmd=="research":return json.dumps(ResearchEngine(core.memory).search(arg),ensure_ascii=False,indent=2)
-    if cmd=="memory":return json.dumps(core.memory.search(arg),ensure_ascii=False,indent=2)
+    if cmd=="memory":
+        return json.dumps({
+            "verified_knowledge": core.memory.search(arg),
+            "retrieved_multilayer_memory": core.memory.retrieve_context(arg, limit=20),
+            "recent_session": core.memory.short_history("default", 12),
+            "learning_memory": learning.recall(arg, 10),
+            "counts": core.memory.stats(),
+        },ensure_ascii=False,indent=2)
     if cmd=="advisors":
         advisors=configured_advisors()
         if not advisors:return "لا يوجد مستشار مهيأ. النواة تعمل دون مستشارين."
@@ -42,7 +49,11 @@ def execute(core:ShamlanCore,parts:list[str])->str:
     if cmd=="evolve":
         bits=shlex.split(arg)
         if len(bits)!=2:return "الاستخدام: evolve <candidate.py> <extensions/target.py> — الاستبدال محمي ويشترط اجتياز الاختبارات."
-        return json.dumps(apply_candidate(bits[0],bits[1]),ensure_ascii=False,indent=2)
+        result=apply_candidate(bits[0],bits[1])
+        outcome="deployed" if result.get("applied") else ("rolled_back" if result.get("rolled_back") else "rejected")
+        learning.record_survival("extension:"+bits[1],outcome,result)
+        core.memory.record_survival("extension",bits[1],outcome,details=result)
+        return json.dumps(result,ensure_ascii=False,indent=2)
     if cmd=="errors":return json.dumps(learning.recall(arg).get("errors",[]),ensure_ascii=False,indent=2)
     if cmd=="survival":return json.dumps(learning.recall(arg).get("survival",[]),ensure_ascii=False,indent=2)
     if cmd=="note":return core.owner_instruction(arg)
