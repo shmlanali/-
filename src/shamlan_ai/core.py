@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from .memory import MemoryStore
 from .verification import assess_claim
+from .brain import AnswerEngine
 
 class ShamlanCore:
     def __init__(self, memory: MemoryStore | None = None) -> None:
@@ -28,10 +29,10 @@ class ShamlanCore:
 
     def ask(self, question: str, session_id: str = "default") -> dict[str, object]:
         if not question.strip(): raise ValueError("question cannot be empty")
-        self.memory.remember_short(session_id, "user", question)
         tasks = self.plan(question)
-        return {"answer":"النواة المحلية جاهزة. لا يوجد نموذج لغوي محلي مهيأ؛ استخدم research أو advisors لجمع مدخلات، ثم تحقق منها قبل اعتمادها.",
-                "tasks":tasks,"session_id":session_id,"mode":"offline-core"}
+        result = AnswerEngine(self.memory).answer(question, session_id)
+        result["tasks"] = tasks
+        return result
 
     def submit_knowledge(self, title: str, content: str, sources: list[str],
         independent_sources: int = 0, directly_tested: bool = False,
@@ -46,5 +47,5 @@ class ShamlanCore:
         return item_id, review.confidence, review.reasons
 
     def status(self) -> dict[str, object]:
-        return {"version":"0.2.0","memory":self.memory.stats(),
-                "policy":"advisor outputs are untrusted; explicit review required"}
+        return {"version":"0.3.0","memory":self.memory.stats(),
+                "policy":"advisor outputs are untrusted; explicit review required; automatic deployment is restricted to extensions/"}
