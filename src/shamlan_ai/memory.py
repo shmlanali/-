@@ -324,6 +324,13 @@ class MemoryStore:
             if not cur.rowcount: raise KeyError(name)
         self._audit("skill.outcome", {"name":name,"success":success})
 
+    def deactivate_skill(self, name: str) -> None:
+        with self._connect() as conn:
+            cur = conn.execute("UPDATE skills SET status='rejected',updated_at=? WHERE name=? AND status='active'",
+                               (utc_now(),name))
+            if not cur.rowcount: raise KeyError(name)
+        self._audit("skill.deactivated", {"name":name})
+
     def review_skill(self, skill_id: int, approve: bool) -> None:
         with self._connect() as conn:
             cur = conn.execute("UPDATE skills SET status=?,updated_at=? WHERE id=? AND status='candidate'",
