@@ -100,6 +100,10 @@ class MemoryStore:
                     description TEXT NOT NULL, procedure TEXT NOT NULL DEFAULT '',
                     status TEXT NOT NULL DEFAULT 'candidate', success_count INTEGER NOT NULL DEFAULT 0,
                     failure_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS skill_versions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+                    description TEXT NOT NULL, procedure TEXT NOT NULL,
+                    status TEXT NOT NULL, created_at TEXT NOT NULL, restored_at TEXT);
                 CREATE INDEX IF NOT EXISTS idx_knowledge_status ON knowledge(status);
                 CREATE INDEX IF NOT EXISTS idx_short_session ON short_memory(session_id);
             """)
@@ -269,12 +273,39 @@ class MemoryStore:
             return int(cur.lastrowid)
 
     def add_skill(self, name: str, description: str, procedure: str = "") -> int:
+        now = utc_now()
         with self._connect() as conn:
-            cur = conn.execute("""INSERT INTO skills(name,description,procedure,status,updated_at)
-                VALUES(?,?,?,'candidate',?) ON CONFLICT(name) DO UPDATE SET
-                description=excluded.description,procedure=excluded.procedure,status='candidate',updated_at=excluded.updated_at""",
-                (name,description,procedure,utc_now()))
-            return int(cur.lastrowid or 0)
+            previous = conn.execute("SELECT * FROM skills WHERE name=?", (name,)).fetchone()
+            if previous:
+                conn.execute("""INSERT INTO skill_versions(name,description,procedure,status,created_at)
+                    VALUES(?,?,?,?,?)""", (previous["name"],previous["description"],previous["procedure"],
+                    previous["status"],now))
+                conn.execute("""UPDATE skills SET description=?,procedure=?,status='candidate',updated_at=?
+                    WHERE name=?""", (description,procedure,now,name))
+                skill_id = int(previous["id"])
+            else:
+                cur = conn.execute("""INSERT INTO skills(name,description,procedure,status,updated_at)
+                    VALUES(?,?,?,'candidate',?)""", (name,description,procedure,now))
+                skill_id = int(cur.lastrowid)
+        self._audit("skill.proposed", {"id":skill_id,"name":name})
+        return skill_id
+
+    def rollback_skill(self, name: str) -> None:
+        with self._connect() as conn:
+            previous = conn.execute("""SELECT * FROM skill_versions
+                WHERE name=? AND restored_at IS NULL ORDER BY id DESC LIMIT 1""", (name,)).fetchone()
+            if not previous: raise KeyError(f"No prior version for skill {name}")
+            cur = conn.execute("""UPDATE skills SET description=?,procedure=?,status=?,updated_at=?
+                WHERE name=?""", (previous["description"],previous["procedure"],previous["status"],
+                utc_now(),name))
+            if not cur.rowcount: raise KeyError(name)
+            conn.execute("UPDATE skill_versions SET restored_at=? WHERE id=?", (utc_now(),previous["id"]))
+        self._audit("skill.rollback", {"name":name,"version_id":int(previous["id"])})
+
+    def skill_history(self, name: str) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM skill_versions WHERE name=? ORDER BY id DESC", (name,)).fetchall()
+        return [dict(row) for row in rows]
 
     def review_skill(self, skill_id: int, approve: bool) -> None:
         with self._connect() as conn:
@@ -298,7 +329,7 @@ class MemoryStore:
 
     def stats(self) -> dict[str, int]:
         tables = ("knowledge", "short_memory", "experiences", "errors", "sources", "owner_notes",
-                  "semantic_memory", "survival_memory", "skills", "audit_log")
+                  "semantic_memory", "survival_memory", "skills", "skill_versions", "audit_log")
         with self._connect() as conn:
             return {table: int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
                     for table in tables}
