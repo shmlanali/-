@@ -46,6 +46,8 @@ def apply_candidate(candidate: str | Path, target: str | Path, root: str | Path 
     except Exception:
         if backup and backup.exists():
             os.replace(backup, destination)
+        elif destination.exists():
+            destination.unlink()
         raise
     finally:
         staged.unlink(missing_ok=True)
