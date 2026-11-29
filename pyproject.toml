@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shamlan-ai"
-version = "0.1.0"
+version = "0.2.0"
 description = "Owner-directed AI research and verified memory core"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,6 +12,7 @@ dependencies = []
 
 [project.scripts]
 shamlan = "shamlan_ai.cli:main"
+shamlan-web = "shamlan_ai.web:serve"
 
 [tool.setuptools.packages.find]
 where = ["src"]
