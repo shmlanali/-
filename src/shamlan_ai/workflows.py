@@ -12,7 +12,7 @@ from .research import ResearchEngine
 from .advisors import load_env_file, configured_advisors
 from .learning import LearningMemory
 
-ALLOWED_TOOLS = {"calculator.evaluate", "memory.search", "research.search", "status.read"}
+ALLOWED_TOOLS = {"calculator.evaluate", "memory.search", "research.search", "status.read", "language.generate"}
 MAX_STEPS = 8
 
 def validate_workflow(value: Any) -> dict[str, Any]:
@@ -30,8 +30,8 @@ def validate_workflow(value: Any) -> dict[str, Any]:
         if not isinstance(step, dict) or step.get("tool") not in ALLOWED_TOOLS:
             raise ValueError("workflow contains an unapproved tool")
         arg = step.get("input", "{{input}}")
-        if not isinstance(arg, str) or len(arg) > 500:
-            raise ValueError("step input must be a string of at most 500 chars")
+        if not isinstance(arg, str) or len(arg) > 2000:
+            raise ValueError("step input must be a string of at most 2000 chars")
         if step["tool"] == "calculator.evaluate":
             safe_calculate(arg.replace("{{input}}", "1"))
         clean.append({"tool": step["tool"], "input": arg})
@@ -61,6 +61,14 @@ class WorkflowEngine:
                 if not argument.strip(): raise ValueError("research query cannot be empty")
             elif tool == "status.read":
                 self.core.status()
+            elif tool == "language.generate":
+                import os
+                model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+                if not model:
+                    raise ValueError("language.generate requires a configured local model")
+                LocalModel(os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model, timeout=20).generate(
+                    "Perform this language task on the sample input and reply briefly: " + argument, ""
+                )
 
     def propose(self, request: str) -> dict[str, Any]:
         import os
@@ -119,6 +127,14 @@ class WorkflowEngine:
                     result = self.core.memory.retrieve_context(argument, limit=20)
                 elif tool == "research.search":
                     result = ResearchEngine(self.core.memory).search(argument)
+                elif tool == "language.generate":
+                    import os
+                    model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+                    if not model:
+                        raise RuntimeError("language.generate requires a configured local model")
+                    result = LocalModel(
+                        os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model
+                    ).generate(argument, "")
                 else:
                     result = self.core.status()
                 outputs.append({"step": index, "tool": tool, "result": result})
