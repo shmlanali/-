@@ -28,6 +28,16 @@ class ExtendedMemoryTests(unittest.TestCase):
             self.assertTrue(any("restart service" in item["text"] for item in memory.retrieve_context("server")))
             self.assertEqual(memory.stats()["survival_memory"], 1)
 
+class SkillMemoryTests(unittest.TestCase):
+
+    def test_skill_requires_owner_review_before_reuse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory = MemoryStore(Path(directory) / "memory.db")
+            skill_id = memory.add_skill("summarize", "Summarize a document", "Extract thesis then key points")
+            self.assertEqual(memory.search_skills(active_only=True), [])
+            memory.review_skill(skill_id, True)
+            self.assertEqual(memory.search_skills(active_only=True)[0]["name"], "summarize")
+
 class BrainTests(unittest.TestCase):
     def test_no_model_is_explicit_and_persisted(self):
         with tempfile.TemporaryDirectory() as directory:
