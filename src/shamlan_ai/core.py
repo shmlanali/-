@@ -104,6 +104,6 @@ class ShamlanCore:
             "active_skills":len(self.memory.search_skills(active_only=True, limit=1000)),
             "memory":self.memory.stats(),
             "learning":{"error_records":len(learning["errors"]),"survival_records":len(learning["survival"])},
-            "available_tools":["calculator.evaluate","memory.search","research.search","status.read","owner.note","workflow.run","language.generate"],
+            "available_tools":["calculator.evaluate","memory.search","research.search","status.read","owner.note","workflow.run","language.generate","workspace.read","workspace.list","workspace.create"],
             "policy":"owner-directed; external model outputs remain untrusted; workflow tools are allow-listed",
         }
