@@ -7,7 +7,7 @@ Owner-directed assistant with a Python orchestration core, SQLite memory, local/
 ```bash
 python -m pip install -e .
 cp .env.example .env
-# Set SHAMLAN_LOCAL_MODEL to an installed model for generated answers and workflow generation.
+# Set SHAMLAN_LOCAL_MODEL for local generation, or configure a remote advisor.
 shamlan
 shamlan-web
 ```
@@ -24,7 +24,7 @@ For local inference, set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and 
 - `research <query>`: query Wikipedia, Crossref, OpenAlex, arXiv and GitHub; source URLs and access timestamps are retained.
 - `/calc 12*(4+3)` or `احسب 12*(4+3)`: bounded arithmetic evaluator.
 - `/memory <query>`, `/research <query>`, `/status`, `/note <text>`: explicit tools. No arbitrary shell or Python execution is exposed.
-- `learn-task <request>`: ask the configured local model to generate a declarative workflow. Generated workflow JSON is validated against an allow-list and dry-run checked. By default, a successful workflow is activated automatically (`SHAMLAN_AUTO_APPROVE_WORKFLOWS=true`); set it to `false` to require owner approval.
+- `learn-task <request>`: ask the configured local model or first configured advisor to generate a declarative workflow. Generated workflow JSON is validated against an allow-list and dry-run checked. By default, a successful workflow is activated automatically (`SHAMLAN_AUTO_APPROVE_WORKFLOWS=true`); set it to `false` to require owner approval.
 - `skill-review <id> approve|reject`: owner approves or rejects a candidate when auto-approval is disabled. `skill-history <name>` and `skill-rollback <name>` inspect/restore previous versions. `run-skill <name> | <input>` runs only an approved workflow. Allowed steps: calculator, memory search, public research, and status.
 - `learn-skill name | description | procedure`: store a manually defined reusable skill. `skills [query]` lists saved skills.
 - `memory`, `errors`, `survival`: inspect short-term, verified, semantic, owner, error, experience, skill, and survival memory.
