@@ -272,7 +272,7 @@ class MemoryStore:
         with self._connect() as conn:
             cur = conn.execute("""INSERT INTO skills(name,description,procedure,status,updated_at)
                 VALUES(?,?,?,'candidate',?) ON CONFLICT(name) DO UPDATE SET
-                description=excluded.description,procedure=excluded.procedure,updated_at=excluded.updated_at""",
+                description=excluded.description,procedure=excluded.procedure,status='candidate',updated_at=excluded.updated_at""",
                 (name,description,procedure,utc_now()))
             return int(cur.lastrowid or 0)
 
