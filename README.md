@@ -40,7 +40,7 @@ SQLite stores session history, owner notes, candidate/verified/conflicted/reject
 
 ## Self-development boundaries
 
-SHAMLAN now supports model-generated *declarative workflows* that are schema-validated and restricted to an allow-list; they are stored as candidates and require owner approval before execution. It also supports tested extension deployment with rollback. It does not autonomously rewrite its protected Python core or run arbitrary model-generated code. This is deliberate: a passing syntax check is not proof that arbitrary code is safe. Full autonomous core replacement would require a real OS/container sandbox, dedicated integration tests, security review and signed rollback artifacts.
+SHAMLAN now supports model-generated *declarative workflows* that are schema-validated and restricted to an allow-list; they are dry-run tested and auto-activated by default after allow-list validation; previous skill versions are retained for rollback. Set `SHAMLAN_AUTO_APPROVE_WORKFLOWS=false` to require owner approval. It also supports tested extension deployment with rollback. It does not autonomously rewrite its protected Python core or run arbitrary model-generated code. This is deliberate: a passing syntax check is not proof that arbitrary code is safe. Full autonomous core replacement would require a real OS/container sandbox, dedicated integration tests, security review and signed rollback artifacts.
 
 ## Tests
 
