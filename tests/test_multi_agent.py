@@ -78,6 +78,7 @@ def test_offline_core_when_no_model_or_advisors(monkeypatch):
     memory = FakeMemory()
     monkeypatch.setattr(brain, "configured_advisors", lambda: [])
     monkeypatch.delenv("SHAMLAN_LOCAL_MODEL", raising=False)
+    monkeypatch.delenv("SHAMLAN_PRIMARY_MODEL", raising=False)
 
     result = brain.AnswerEngine(memory).answer("Question?")
 
