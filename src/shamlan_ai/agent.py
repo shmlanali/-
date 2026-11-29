@@ -1,7 +1,9 @@
 """Question answering pipeline: memory -> optional advisors -> audited learning."""
 from __future__ import annotations
+import os
 from typing import Any
-from .advisors import configured_advisors, compare_advice
+from .advisors import Advice, configured_advisors, compare_advice
+from .brain import LocalModel
 from .research import ResearchEngine
 from .learning import LearningMemory
 
@@ -33,6 +35,15 @@ class AnswerEngine:
         advisors = configured_advisors()
         responses = []
         failures = []
+        local_model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+        if local_model:
+            try:
+                generated = LocalModel(os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), local_model).generate(prompt, "")
+                responses.append(Advice("local-model", generated, []))
+            except Exception as exc:
+                failures.append(f"local-model: {type(exc).__name__}")
+                self.learning.record_error("local-model:" + type(exc).__name__, "Local model request failed", "Check local server, model name, and endpoint.")
+                self.memory.add_error("local-model:" + type(exc).__name__, "Check local server, model name, and endpoint.")
         for advisor in advisors:
             try:
                 responses.append(advisor.consult(prompt))
