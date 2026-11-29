@@ -22,6 +22,7 @@ class AnswerEngine:
         owner_notes = self.memory.owner_notes(20)
         layered_memory = self.memory.retrieve_context(q, limit=10)
         reusable_skills = self.memory.search_skills(q, active_only=True, limit=8)
+        durable_learning = self.learning.recall(q, limit=6)
         research_data = None
         research_triggers = ("ابحث", "مصادر", "احدث", "أحدث", "آخر", "حديث", "latest", "current", "recent", "research", "sources")
         if any(token in q.casefold() for token in research_triggers):
@@ -30,6 +31,7 @@ class AnswerEngine:
             "approved_reusable_skills": [{"name": x["name"], "description": x["description"], "procedure": x["procedure"]} for x in reusable_skills],
             "verified_memory": [{"title": x["title"], "content": x["content"], "sources": x["sources"]} for x in known],
             "retrieved_multilayer_memory": layered_memory,
+            "durable_error_and_survival_memory": durable_learning,
             "public_research_results": (research_data or {}).get("results", [])[:10],
             "recent_dialogue": [{"role": x["role"], "content": x["content"]} for x in history[-8:]],
             "owner_preferences": [x["note"] for x in owner_notes[:10]],
