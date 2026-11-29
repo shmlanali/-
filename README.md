@@ -32,7 +32,7 @@ For local inference, set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and 
 - `status`, `evaluate`, `improve <candidate.py>`.
 - `evolve <candidate.py> <extensions/target.py>`: transactional Python extension replacement. It requires baseline tests, syntax validation, and post-deployment tests; failed tests restore the prior file. Protected core files cannot be targeted.
 
-The web UI exposes ask, research, status, memory, bounded tool execution, workflow proposal and workflow execution endpoints.
+The web UI exposes ask, research, status, memory, explicit memory saving, bounded tool execution, workflow proposal and workflow execution endpoints. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
 
 ## Memory and learning
 
