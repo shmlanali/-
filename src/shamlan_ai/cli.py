@@ -6,11 +6,11 @@ from .advisors import configured_advisors,compare_advice
 from .research import ResearchEngine
 from .evaluation import run_tests,validate_candidate
 from .learning import LearningMemory
-from .evolution import apply_candidate
+from .evolution import apply_candidate, restore_extension
 from .workflows import WorkflowEngine
 
 HELP="""Commands: ask <text> | research <text> | memory [query] | advisors [question]
-status | doctor | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py>
+status | doctor | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py> | rollback-extension <data/evolution_backups/file.bak> <extensions/target.py>
 tool < /calc expression | /research query | /memory query | /status | /note text >\nerrors [query] | survival [query] | skills [query] | learn-skill name | description | procedure
 remember category | key | value | skill-review <id> approve|reject | skill-rollback <name> | skill-history <name> | learn-task <request> | run-skill <name> | remember category | key | value | note <text> | pending | review <id> approve|reject | help | exit
 الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، أخطاء، نجاة، توجيه، انتظار، راجع
@@ -50,6 +50,13 @@ def execute(core:ShamlanCore,parts:list[str])->str:
     if cmd=="improve":
         if not arg:return "حدد ملف Python مرشحاً داخل المشروع."
         return json.dumps(validate_candidate(arg),ensure_ascii=False,indent=2)
+    if cmd=="rollback-extension":
+        bits=shlex.split(arg)
+        if len(bits)!=2:return "الاستخدام: rollback-extension <data/evolution_backups/file.bak> <extensions/target.py>"
+        result=restore_extension(bits[0],bits[1])
+        learning.record_survival("extension:"+bits[1],"restored" if result.get("restored") else "restore_rejected",result)
+        core.memory.record_survival("extension",bits[1],"restored" if result.get("restored") else "restore_rejected",details=result)
+        return json.dumps(result,ensure_ascii=False,indent=2)
     if cmd=="evolve":
         bits=shlex.split(arg)
         if len(bits)!=2:return "الاستخدام: evolve <candidate.py> <extensions/target.py> — الاستبدال محمي ويشترط اجتياز الاختبارات."
