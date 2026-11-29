@@ -117,6 +117,16 @@ class IntegratedAgentTests(unittest.TestCase):
             self.assertIn("local answer", result["answer"])
 
 
+
+    def test_local_model_receives_owner_preferences(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory = MemoryStore(Path(directory) / "memory.db")
+            memory.add_owner_note("preferred language: Arabic")
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"test-model"}), patch("shamlan_ai.agent.configured_advisors", return_value=[]), patch("shamlan_ai.agent.LocalModel.generate", return_value="answer") as generate:
+                IntegratedAnswerEngine(memory).answer("question", "session")
+            self.assertIn("Follow explicit owner preferences", generate.call_args.args[0])
+            self.assertIn("preferred language: Arabic", generate.call_args.args[0])
+
     def test_local_model_synthesizes_multiple_advisors(self):
         class FakeAdvisor:
             name = "remote"
