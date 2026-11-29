@@ -113,6 +113,22 @@ class EvolutionRollbackTests(unittest.TestCase):
 
 
 
+
+    def test_restore_exception_keeps_current_extension(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            backup_dir = root / "data" / "evolution_backups"
+            backup_dir.mkdir(parents=True)
+            backup = backup_dir / "plugin.old.bak"
+            backup.write_text("VALUE = 1\\n", encoding="utf-8")
+            target = root / "extensions" / "plugin.py"
+            target.parent.mkdir()
+            target.write_text("VALUE = 2\\n", encoding="utf-8")
+            with patch("shamlan_ai.evolution.run_tests", side_effect=[{"passed":True}, RuntimeError("runner crashed")]):
+                with self.assertRaises(RuntimeError):
+                    restore_extension("data/evolution_backups/plugin.old.bak","extensions/plugin.py",root)
+            self.assertEqual(target.read_text(encoding="utf-8"),"VALUE = 2\\n")
+
     def test_failed_deployment_restores_previous_extension(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
