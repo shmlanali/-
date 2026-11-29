@@ -41,6 +41,22 @@ class SkillMemoryTests(unittest.TestCase):
             memory.review_skill(skill_id, True)
             self.assertEqual(memory.search_skills(active_only=True)[0]["name"], "summarize")
 
+class SkillVersionTests(unittest.TestCase):
+
+    def test_skill_update_keeps_rollback_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory = MemoryStore(Path(directory) / "memory.db")
+            skill_id = memory.add_skill("format", "old", '{"version":1}')
+            memory.review_skill(skill_id, True)
+            memory.add_skill("format", "new", '{"version":2}')
+            self.assertEqual(memory.search_skills(active_only=True), [])
+            memory.review_skill(skill_id, True)
+            memory.rollback_skill("format")
+            restored = memory.search_skills(active_only=True)[0]
+            self.assertEqual(restored["description"], "old")
+            self.assertEqual(memory.skill_history("format")[0]["procedure"], '{"version":2}')
+
+
 class BrainTests(unittest.TestCase):
     def test_no_model_is_explicit_and_persisted(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -148,9 +164,8 @@ class BoundedToolTests(unittest.TestCase):
             generated = '{"name":"quick-calc","description":"Calculate expression","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}'
             with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value=generated):
                 result = WorkflowEngine(core).propose("calculate a provided expression")
-            self.assertEqual(result["status"], "candidate")
-            self.assertEqual(core.memory.search_skills(active_only=True), [])
-            core.memory.review_skill(result["skill_id"], True)
+            self.assertEqual(result["status"], "active")
+            self.assertEqual(core.memory.search_skills(active_only=True)[0]["name"], "quick-calc")
             self.assertEqual(WorkflowEngine(core).run("quick-calc", "6*7")["outputs"][0]["result"], 42)
             invoked = core.ask("نفذ مهارة quick-calc|9*9")
             self.assertEqual(invoked["answer"]["result"]["outputs"][0]["result"], 81)
