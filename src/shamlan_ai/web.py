@@ -30,7 +30,7 @@ def serve(host:str|None=None,port:int|None=None)->None:
         def do_POST(self)->None:
             if host not in {"127.0.0.1","localhost","::1"} and self.headers.get("Authorization") != "Bearer " + token:
                 self._send(401,b"unauthorized","text/plain");return
-            if self.path not in {"/api/ask","/api/research","/api/status","/api/memory","/api/tool","/api/learn","/api/run","/api/remember"}:self._send(404,b'{"error":"not found"}',"application/json");return
+            if self.path not in {"/api/ask","/api/research","/api/status","/api/memory","/api/tool","/api/learn","/api/run","/api/remember","/api/rollback","/api/history"}:self._send(404,b'{"error":"not found"}',"application/json");return
             try:
                 if "application/json" not in self.headers.get("Content-Type",""):
                     raise ValueError("Content-Type must be application/json")
@@ -47,6 +47,10 @@ def serve(host:str|None=None,port:int|None=None)->None:
                 elif self.path=="/api/run":
                     name,_,value=text.partition("|")
                     result=WorkflowEngine(core).run(name.strip(),value.strip())
+                elif self.path=="/api/rollback":
+                    core.memory.rollback_skill(text.strip())
+                    result={"ok":True,"message":"previous workflow version restored"}
+                elif self.path=="/api/history":result=core.memory.skill_history(text.strip())
                 elif self.path=="/api/research":result=ResearchEngine(core.memory).search(text)
                 elif self.path=="/api/memory":result={"verified":core.memory.search(text),"context":core.memory.retrieve_context(text,limit=20),"recent_session":core.memory.short_history("default",12),"learning":LearningMemory(core.memory.path).recall(text,10),"counts":core.memory.stats()}
                 else:result=core.status()
