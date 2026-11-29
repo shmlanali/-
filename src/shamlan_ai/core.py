@@ -1,38 +1,42 @@
-"""Central orchestration. Internal decision traces are concise audit events, not hidden chain-of-thought."""
+"""Central orchestration with concise audit traces."""
 from __future__ import annotations
-import uuid
 from .memory import MemoryStore
 from .verification import assess_claim
-from .brain import AnswerEngine
+from .agent import AnswerEngine
 
 class ShamlanCore:
     def __init__(self, memory: MemoryStore | None = None) -> None:
         self.memory = memory or MemoryStore()
+        self.answer_engine = AnswerEngine(self.memory)
 
     def owner_instruction(self, instruction: str) -> str:
         text = instruction.strip()
         if not text: return "اكتب الأمر أولاً."
         self.memory.add_owner_note(text)
-        return "تم تسجيل توجيهك محليًا. لم يتم إرسال محتواه إلى أي نموذج خارجي."
+        return "تم تسجيل توجيهك محليًا. لا يُرسل إلى النماذج إلا إذا كان ضرورياً للإجابة."
 
     def plan(self, goal: str) -> list[dict[str, str]]:
         goal = goal.strip()
         if not goal: return []
-        # Transparent task decomposition template; no claim of autonomous execution.
-        tasks = [{"task":"clarify", "description":"تحديد النتيجة المطلوبة ومعايير النجاح"},
-                 {"task":"research", "description":"جمع مصادر أولية ومستقلة قابلة للتتبع"},
-                 {"task":"verify", "description":"مقارنة الأدلة ورصد التناقضات"},
-                 {"task":"decide", "description":"عرض الخيارات والقيود على المالك"},
-                 {"task":"record", "description":"حفظ النتائج بعد المراجعة والموافقة"}]
+        tasks = [
+            {"task":"retrieve", "description":"استرجاع الذاكرة المعتمدة وسياق الجلسة"},
+            {"task":"research", "description":"جمع مصادر أولية عند الحاجة"},
+            {"task":"consult", "description":"استشارة النماذج الاختيارية ومقارنة النتائج"},
+            {"task":"verify", "description":"تمييز الادعاءات غير المتحققة والمتعارضة"},
+            {"task":"learn", "description":"تسجيل النتيجة والخطأ والتجربة"},
+        ]
         self.memory.add_experience("goal plan", "created", {"goal":goal,"tasks":tasks})
         return tasks
 
     def ask(self, question: str, session_id: str = "default") -> dict[str, object]:
         if not question.strip(): raise ValueError("question cannot be empty")
-        tasks = self.plan(question)
-        result = AnswerEngine(self.memory).answer(question, session_id)
-        result["tasks"] = tasks
-        return result
+        try:
+            result = self.answer_engine.answer(question, session_id)
+            result["tasks"] = self.plan(question)
+            return result
+        except Exception as exc:
+            self.memory.add_error(f"{type(exc).__name__}: {exc}", "راجع سجل الخطأ وإعدادات النموذج ثم أعد المحاولة.")
+            raise
 
     def submit_knowledge(self, title: str, content: str, sources: list[str],
         independent_sources: int = 0, directly_tested: bool = False,
@@ -48,4 +52,4 @@ class ShamlanCore:
 
     def status(self) -> dict[str, object]:
         return {"version":"0.3.0","memory":self.memory.stats(),
-                "policy":"advisor outputs are untrusted; explicit review required; automatic deployment is restricted to extensions/"}
+                "policy":"owner-directed; external model outputs remain untrusted; explicit review required"}
