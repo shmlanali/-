@@ -20,7 +20,7 @@ For local inference, set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and 
 
 ## Capabilities
 
-- `ask <question>`: retrieve memory, consult configured models, synthesize when a local model is available, and record outcomes.
+- `ask <question>`: retrieve memory, consult configured models, synthesize when a local model is available, and record outcomes. Prefix a bounded action with `نفذ مهمة <description>` to generate, validate, dry-run and execute an allow-listed workflow in one request; the result is returned to the caller.
 - `research <query>`: query Wikipedia, Crossref, OpenAlex, arXiv and GitHub; source URLs and access timestamps are retained.
 - `/calc 12*(4+3)` or `احسب 12*(4+3)`: bounded arithmetic evaluator.
 - `/memory <query>`, `/research <query>`, `/status`, `/note <text>`: explicit tools. No arbitrary shell or Python execution is exposed.
@@ -32,7 +32,7 @@ For local inference, set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and 
 - `status`, `doctor`, `evaluate`, `improve <candidate.py>`; `doctor` checks SQLite, model/advisor configuration, web binding and workflow readiness.
 - `evolve <candidate.py> <extensions/target.py>`: transactional Python extension replacement. It requires baseline tests, syntax validation, and post-deployment tests; failed tests restore the prior file. Protected core files cannot be targeted.
 
-The web UI exposes ask, research, status, memory, explicit memory saving, bounded tool execution, workflow proposal/execution, and workflow history/rollback endpoints. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
+The web UI exposes ask (including `نفذ مهمة ...`), research, status, memory, explicit memory saving, bounded tool execution, workflow proposal/execution, and workflow history/rollback endpoints. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
 
 ## Memory and learning
 
