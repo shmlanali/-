@@ -291,15 +291,19 @@ class MemoryStore:
         return skill_id
 
     def rollback_skill(self, name: str) -> None:
+        now = utc_now()
         with self._connect() as conn:
+            current = conn.execute("SELECT * FROM skills WHERE name=?", (name,)).fetchone()
+            if not current: raise KeyError(name)
             previous = conn.execute("""SELECT * FROM skill_versions
                 WHERE name=? AND restored_at IS NULL ORDER BY id DESC LIMIT 1""", (name,)).fetchone()
             if not previous: raise KeyError(f"No prior version for skill {name}")
-            cur = conn.execute("""UPDATE skills SET description=?,procedure=?,status=?,updated_at=?
-                WHERE name=?""", (previous["description"],previous["procedure"],previous["status"],
-                utc_now(),name))
-            if not cur.rowcount: raise KeyError(name)
-            conn.execute("UPDATE skill_versions SET restored_at=? WHERE id=?", (utc_now(),previous["id"]))
+            conn.execute("""INSERT INTO skill_versions(name,description,procedure,status,created_at,restored_at)
+                VALUES(?,?,?,?,?,?)""", (current["name"],current["description"],current["procedure"],
+                current["status"],now,now))
+            conn.execute("""UPDATE skills SET description=?,procedure=?,status=?,updated_at=?
+                WHERE name=?""", (previous["description"],previous["procedure"],previous["status"],now,name))
+            conn.execute("UPDATE skill_versions SET restored_at=? WHERE id=?", (now,previous["id"]))
         self._audit("skill.rollback", {"name":name,"version_id":int(previous["id"])})
 
     def skill_history(self, name: str) -> list[dict[str, Any]]:
