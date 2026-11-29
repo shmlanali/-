@@ -98,7 +98,7 @@ class ShamlanCore:
         advisors = configured_advisors()
         learning = LearningMemory(self.memory.path).recall("", 100)
         return {
-            "version":"0.5.0",
+            "version":"0.6.0",
             "model_configured":bool(os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()),
             "advisor_count":len(advisors),
             "active_skills":len(self.memory.search_skills(active_only=True, limit=1000)),
