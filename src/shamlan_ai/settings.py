@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 _ALLOWED = {
     "SHAMLAN_LOCAL_BASE_URL", "SHAMLAN_LOCAL_MODEL",
+    "SHAMLAN_PRIMARY_BASE_URL", "SHAMLAN_PRIMARY_MODEL", "SHAMLAN_PRIMARY_API_KEY",
     *{f"SHAMLAN_ADVISOR_{slot}_{field}" for slot in ("1", "2", "3")
       for field in ("NAME", "BASE_URL", "MODEL", "API_KEY")},
 }
@@ -49,6 +50,12 @@ def save_model_settings(data: dict[str, object], path: str | Path = ".env") -> d
         raise ValueError("local model requires both base URL and model name")
     _validate_url(local_base, "SHAMLAN_LOCAL_BASE_URL")
 
+    primary_base = updates.get("SHAMLAN_PRIMARY_BASE_URL", os.getenv("SHAMLAN_PRIMARY_BASE_URL", ""))
+    primary_model = updates.get("SHAMLAN_PRIMARY_MODEL", os.getenv("SHAMLAN_PRIMARY_MODEL", ""))
+    if bool(primary_base) != bool(primary_model):
+        raise ValueError("cloud primary requires both base URL and model name")
+    _validate_url(primary_base, "SHAMLAN_PRIMARY_BASE_URL")
+
     for slot in ("1", "2", "3"):
         base_key = f"SHAMLAN_ADVISOR_{slot}_BASE_URL"
         model_key = f"SHAMLAN_ADVISOR_{slot}_MODEL"
@@ -87,6 +94,7 @@ def save_model_settings(data: dict[str, object], path: str | Path = ".env") -> d
     return {
         "saved": True,
         "local_model_configured": bool(local_model),
+        "cloud_primary_configured": bool(primary_model),
         "advisors_configured": sum(
             bool(os.getenv(f"SHAMLAN_ADVISOR_{slot}_BASE_URL") and os.getenv(f"SHAMLAN_ADVISOR_{slot}_MODEL"))
             for slot in ("1", "2", "3")
