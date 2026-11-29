@@ -23,7 +23,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_create_read_and_list_within_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Workspace(Path(directory) / "safe")
-            result = workspace.create("notes/hello.txt\\nHello SHAMLAN")
+            result = workspace.create("notes/hello.txt\nHello SHAMLAN")
             self.assertTrue(result["created"])
             self.assertEqual(workspace.read("notes/hello.txt")["content"],"Hello SHAMLAN")
             self.assertEqual(workspace.list("notes")[0]["name"],"hello.txt")
@@ -33,15 +33,15 @@ class WorkspaceTests(unittest.TestCase):
             workspace = Workspace(Path(directory) / "safe")
             with self.assertRaises(ValueError):
                 workspace.read("../secret.txt")
-            workspace.create("existing.txt\\nfirst")
+            workspace.create("existing.txt\nfirst")
             with self.assertRaises(FileExistsError):
-                workspace.create("existing.txt\\nsecond")
+                workspace.create("existing.txt\nsecond")
 
     def test_workflow_dry_run_does_not_create_files(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
             with patch.dict(os.environ, {"SHAMLAN_WORKSPACE":str(Path(directory) / "workspace")}):
-                workflow = {"name":"create-note","description":"create a note","steps":[{"tool":"workspace.create","input":"note.txt\\n{{input}}"}]}
+                workflow = {"name":"create-note","description":"create a note","steps":[{"tool":"workspace.create","input":"note.txt\n{{input}}"}]}
                 WorkflowEngine(core)._dry_run(workflow)
                 self.assertFalse((Path(directory) / "workspace" / "note.txt").exists())
                 result = WorkflowEngine(core)
