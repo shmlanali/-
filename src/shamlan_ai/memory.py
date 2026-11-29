@@ -307,6 +307,14 @@ class MemoryStore:
             rows = conn.execute("SELECT * FROM skill_versions WHERE name=? ORDER BY id DESC", (name,)).fetchall()
         return [dict(row) for row in rows]
 
+    def record_skill_outcome(self, name: str, success: bool) -> None:
+        column = "success_count" if success else "failure_count"
+        with self._connect() as conn:
+            cur = conn.execute(f"UPDATE skills SET {column}={column}+1,updated_at=? WHERE name=?",
+                               (utc_now(),name))
+            if not cur.rowcount: raise KeyError(name)
+        self._audit("skill.outcome", {"name":name,"success":success})
+
     def review_skill(self, skill_id: int, approve: bool) -> None:
         with self._connect() as conn:
             cur = conn.execute("UPDATE skills SET status=?,updated_at=? WHERE id=? AND status='candidate'",
