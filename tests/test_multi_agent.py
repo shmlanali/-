@@ -1,4 +1,5 @@
 from shamlan_ai import brain
+from shamlan_ai.advisors import Advice
 
 
 class FakeMemory:
@@ -25,7 +26,7 @@ class FakeAdvisor:
         self.name, self.answer = name, answer
 
     def consult(self, question):
-        return brain.Advice(self.name, self.answer, [])
+        return Advice(self.name, self.answer, [])
 
 
 def test_multi_agent_uses_primary_model_to_synthesize(monkeypatch):
