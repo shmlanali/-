@@ -215,6 +215,21 @@ class BoundedToolTests(unittest.TestCase):
             self.assertEqual(result["mode"], "tool-executed")
             self.assertEqual(result["answer"]["result"]["outputs"][0]["result"], 60)
 
+
+    def test_doctor_checks_local_model_reachability(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"test-model","SHAMLAN_LOCAL_BASE_URL":"http://127.0.0.1:11434/v1"}), patch("shamlan_ai.core.LocalModel.generate", return_value="READY"):
+                result = core.doctor()
+            self.assertTrue(result["checks"]["language_model"]["reachable"])
+
+    def test_doctor_reports_unreachable_local_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"test-model"}), patch("shamlan_ai.core.LocalModel.generate", side_effect=OSError("offline")):
+                result = core.doctor()
+            self.assertFalse(result["checks"]["language_model"]["reachable"])
+
     def test_core_routes_explicit_calculation(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
