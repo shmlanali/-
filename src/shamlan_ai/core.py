@@ -90,7 +90,7 @@ class ShamlanCore:
         checks["advisors"] = {"configured":len(advisors)}
         checks["web"] = {"host":os.getenv("SHAMLAN_WEB_HOST","127.0.0.1"),
                          "remote_token_configured":bool(os.getenv("SHAMLAN_WEB_TOKEN","").strip())}
-        checks["workflow_engine"] = {"ok":True,"allowed_tools":4}
+        checks["workflow_engine"] = {"ok":True,"allowed_tools":5}
         return {"ok":bool(checks["sqlite"]["ok"]),"checks":checks,
                 "next_step":None if model or advisors else "Configure SHAMLAN_LOCAL_MODEL or at least one advisor endpoint."}
 
@@ -104,6 +104,6 @@ class ShamlanCore:
             "active_skills":len(self.memory.search_skills(active_only=True, limit=1000)),
             "memory":self.memory.stats(),
             "learning":{"error_records":len(learning["errors"]),"survival_records":len(learning["survival"])},
-            "available_tools":["calculator.evaluate","memory.search","research.search","status.read","owner.note","workflow.run"],
+            "available_tools":["calculator.evaluate","memory.search","research.search","status.read","owner.note","workflow.run","language.generate"],
             "policy":"owner-directed; external model outputs remain untrusted; workflow tools are allow-listed",
         }
