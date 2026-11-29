@@ -256,6 +256,11 @@ class MemoryStore:
                 if not terms or any(term.casefold() in text.casefold() for term in terms):
                     found.append({"kind":"resolved_error","text":text})
                     if len(found) >= limit: return found
+            for row in conn.execute("SELECT summary,outcome,metadata_json FROM experiences ORDER BY id DESC LIMIT 40"):
+                text = f"تجربة سابقة: {row['summary']}؛ النتيجة: {row['outcome']}؛ التفاصيل: {row['metadata_json']}"
+                if not terms or any(term.casefold() in text.casefold() for term in terms):
+                    found.append({"kind":"past_experience","text":text})
+                    if len(found) >= limit: return found
         return found[:limit]
 
     def resolve_error(self, error_id: int, solution: str) -> None:
