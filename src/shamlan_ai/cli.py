@@ -76,6 +76,10 @@ def execute(core:ShamlanCore,parts:list[str])->str:
     if cmd=="run-skill":
         bits=arg.split("|",1)
         return json.dumps(WorkflowEngine(core).run(bits[0].strip(),bits[1].strip() if len(bits)>1 else ""),ensure_ascii=False,indent=2)
+    if cmd=="remember":
+        fields=[x.strip() for x in arg.split("|",2)]
+        if len(fields)!=3:return "الاستخدام: remember category | key | value"
+        return core.remember(*fields)
     if cmd=="note":return core.owner_instruction(arg)
     if cmd=="pending":return json.dumps(core.memory.pending(),ensure_ascii=False,indent=2)
     if cmd=="review":
