@@ -32,7 +32,7 @@ For a zero-API-cost local setup, install [Ollama](https://ollama.com), run `olla
 - `status`, `doctor` (including local model connectivity), `evaluate`, `improve <candidate.py>`; `doctor` checks SQLite, model/advisor configuration, web binding and workflow readiness.
 - `evolve <candidate.py> <extensions/target.py>`: transactional Python extension replacement. It requires baseline tests, syntax validation, and post-deployment tests; failed tests restore the prior file. Successful replacements retain backups under `data/evolution_backups/`. Use `rollback-extension <data/evolution_backups/file.bak> <extensions/target.py>` to restore a retained version after another regression-test pass. Protected core files cannot be targeted.
 
-The web UI exposes ask (including `نفذ مهمة ...`), research, status, memory, explicit memory saving, bounded tool execution, workflow proposal/execution, and workflow history/rollback endpoints. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
+The web UI exposes ask (including `نفذ مهمة ...`), research, status, memory, explicit memory saving, bounded tool execution, workflow proposal/execution, and workflow history/rollback endpoints. It also includes a model settings panel for up to three OpenAI-compatible advisors and an optional local model. Settings are written to the git-ignored `.env` file in the running workspace, not to the repository; API keys are never returned by the settings endpoint. After pulling an update, restart `shamlan-web` to load the new page. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
 
 ## Memory and learning
 
