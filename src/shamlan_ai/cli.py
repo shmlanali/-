@@ -1,23 +1,27 @@
-"""Bilingual command interface (Arabic/English labels, stable English commands)."""
+"""Bilingual command interface."""
 from __future__ import annotations
 import argparse,json,shlex
 from .core import ShamlanCore
 from .advisors import configured_advisors,compare_advice
 from .research import ResearchEngine
 from .evaluation import run_tests,validate_candidate
+from .learning import LearningMemory
 from .evolution import apply_candidate
 
 HELP="""Commands: ask <text> | research <text> | memory [query] | advisors [question]
-status | evaluate | improve <candidate.py> | evolve <candidate.py> <extensions/target.py> | note <text> | pending | review <id> approve|reject | help | exit
-الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، توجيه، انتظار، راجع
+status | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py>
+errors [query] | survival [query] | note <text> | pending | review <id> approve|reject | help | exit
+الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، أخطاء، نجاة، توجيه، انتظار، راجع
 """
 ALIASES={"اسأل":"ask","اسال":"ask","ابحث":"research","ذاكرة":"memory","مستشارون":"advisors",
          "حالة":"status","قيّم":"evaluate","قيم":"evaluate","حسّن":"improve","حسن":"improve",
-         "طوّر":"evolve","طور":"evolve","توجيه":"note","انتظار":"pending","راجع":"review"}
+         "طوّر":"evolve","طور":"evolve","أخطاء":"errors","اخطاء":"errors","نجاة":"survival",
+         "نجاه":"survival","توجيه":"note","انتظار":"pending","راجع":"review"}
 
 def execute(core:ShamlanCore,parts:list[str])->str:
     if not parts:return ""
     cmd=ALIASES.get(parts[0].lower(),parts[0].lower()); arg=" ".join(parts[1:]).strip()
+    learning=LearningMemory(core.memory.path)
     if cmd=="help":return HELP
     if cmd=="ask":return json.dumps(core.ask(arg),ensure_ascii=False,indent=2)
     if cmd=="research":return json.dumps(ResearchEngine(core.memory).search(arg),ensure_ascii=False,indent=2)
@@ -33,15 +37,14 @@ def execute(core:ShamlanCore,parts:list[str])->str:
     if cmd=="status":return json.dumps(core.status(),ensure_ascii=False,indent=2)
     if cmd=="evaluate":return json.dumps(run_tests(),ensure_ascii=False,indent=2)
     if cmd=="improve":
-        if not arg:return "حدد مسار ملف Python المرشح داخل المشروع."
+        if not arg:return "حدد ملف Python مرشحاً داخل المشروع."
         return json.dumps(validate_candidate(arg),ensure_ascii=False,indent=2)
     if cmd=="evolve":
-        bits=parts[1:]
-        if len(bits)!=2:return "الاستخدام: evolve candidate.py extensions/module.py — الاستبدال التلقائي محصور في extensions/."
-        result=apply_candidate(bits[0],bits[1])
-        core.memory.record_survival("extension",bits[1],"deployed" if result.get("applied") else "rejected",
-            details={"result":result})
-        return json.dumps(result,ensure_ascii=False,indent=2)
+        bits=shlex.split(arg)
+        if len(bits)!=2:return "الاستخدام: evolve <candidate.py> <extensions/target.py> — الاستبدال محمي ويشترط اجتياز الاختبارات."
+        return json.dumps(apply_candidate(bits[0],bits[1]),ensure_ascii=False,indent=2)
+    if cmd=="errors":return json.dumps(learning.recall(arg).get("errors",[]),ensure_ascii=False,indent=2)
+    if cmd=="survival":return json.dumps(learning.recall(arg).get("survival",[]),ensure_ascii=False,indent=2)
     if cmd=="note":return core.owner_instruction(arg)
     if cmd=="pending":return json.dumps(core.memory.pending(),ensure_ascii=False,indent=2)
     if cmd=="review":
@@ -56,7 +59,7 @@ def main()->None:
     core=ShamlanCore()
     if args.command:
         print(execute(core,args.command));return
-    print("SHAMLAN AI 0.3.0 — عقل وذاكرة وتطور آمن | Type help")
+    print("SHAMLAN AI 0.3.0 — مساعد بحث وذاكرة وتطوير مضبوط | Type help")
     while True:
         try:line=input("shamlan> ").strip()
         except (EOFError,KeyboardInterrupt):print("\nإلى اللقاء.");break
