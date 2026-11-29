@@ -27,7 +27,7 @@ class LearningMemory:
         with sqlite3.connect(self.path) as db:
             row = db.execute("SELECT id,occurrences FROM error_memory WHERE fingerprint=?", (fingerprint,)).fetchone()
             if row:
-                db.execute("UPDATE error_memory SET error=?,resolution=CASE WHEN ?='' THEN resolution ELSE ? END, occurrences=?,updated_at=? WHERE id=?",
+                db.execute("UPDATE error_memory SET error=?,resolution=CASE WHEN ?='' THEN resolution ELSE ? END, occurrences=?, resolved=0, updated_at=? WHERE id=?",
                     (error,resolution,resolution,row[1]+1,utc_now(),row[0]))
                 return int(row[0])
             cur = db.execute("INSERT INTO error_memory(fingerprint,error,resolution,updated_at) VALUES(?,?,?,?)",
