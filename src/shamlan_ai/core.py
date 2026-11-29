@@ -6,10 +6,12 @@ from .agent import AnswerEngine
 from .tools import TaskRouter
 from .advisors import configured_advisors
 from .learning import LearningMemory
+from .advisors import load_env_file
 import os
 
 class ShamlanCore:
     def __init__(self, memory: MemoryStore | None = None) -> None:
+        load_env_file()
         self.memory = memory or MemoryStore()
         self.answer_engine = AnswerEngine(self.memory)
 
