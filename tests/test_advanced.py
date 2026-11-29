@@ -336,6 +336,27 @@ class BoundedToolTests(unittest.TestCase):
             core.memory.review_skill(result["skill_id"], True)
             self.assertEqual(WorkflowEngine(core).run("manual-calc","2+2")["outputs"][0]["result"], 4)
 
+
+    def test_local_language_workflow_performs_text_transformation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            workflow = {"name":"translate","description":"translate text","steps":[{"tool":"language.generate","input":"Translate this text to Arabic: {{input}}"}]}
+            sid = core.memory.add_skill("translate","translate text",__import__("json").dumps(workflow))
+            core.memory.review_skill(sid, True)
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value="مرحبا"):
+                result = WorkflowEngine(core).run("translate","Hello")
+            self.assertEqual(result["outputs"][0]["result"], "مرحبا")
+
+    def test_language_workflow_requires_local_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            workflow = {"name":"translate","description":"translate text","steps":[{"tool":"language.generate","input":"Translate {{input}}"}]}
+            sid = core.memory.add_skill("translate","translate text",__import__("json").dumps(workflow))
+            core.memory.review_skill(sid, True)
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":""}):
+                with self.assertRaises(RuntimeError):
+                    WorkflowEngine(core).run("translate","Hello")
+
     def test_approved_workflow_runs_only_allowlisted_steps(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
