@@ -10,7 +10,7 @@ from unittest.mock import patch
 from shamlan_ai.brain import AnswerEngine
 from shamlan_ai.agent import AnswerEngine as IntegratedAnswerEngine
 from shamlan_ai.advisors import Advice
-from shamlan_ai.evolution import apply_candidate
+from shamlan_ai.evolution import apply_candidate, restore_extension
 from shamlan_ai.memory import MemoryStore
 from shamlan_ai.core import ShamlanCore
 from shamlan_ai.tools import safe_calculate
@@ -92,6 +92,26 @@ class EvolutionTests(unittest.TestCase):
 
 
 class EvolutionRollbackTests(unittest.TestCase):
+
+    def test_successful_deployment_retains_backup_and_can_restore_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate = root / "candidate.py"
+            candidate.write_text("VALUE = 2\\n", encoding="utf-8")
+            target = root / "extensions" / "plugin.py"
+            target.parent.mkdir()
+            target.write_text("VALUE = 1\\n", encoding="utf-8")
+            with patch("shamlan_ai.evolution.run_tests", return_value={"passed": True}), patch("shamlan_ai.evolution.validate_candidate", return_value={"passed": True}):
+                deployed = apply_candidate(candidate, "extensions/plugin.py", root)
+                self.assertTrue(deployed["applied"])
+                backup = root / deployed["backup"]
+                self.assertTrue(backup.is_file())
+                self.assertEqual(target.read_text(encoding="utf-8"), "VALUE = 2\\n")
+                restored = restore_extension(deployed["backup"], "extensions/plugin.py", root)
+            self.assertTrue(restored["restored"])
+            self.assertEqual(target.read_text(encoding="utf-8"), "VALUE = 1\\n")
+
+
 
     def test_failed_deployment_restores_previous_extension(self):
         with tempfile.TemporaryDirectory() as directory:
