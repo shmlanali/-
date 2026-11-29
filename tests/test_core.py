@@ -77,3 +77,29 @@ class EvaluationTests(unittest.TestCase):
    with self.assertRaises(ValueError):validate_candidate(f.name,d)
 
 if __name__=="__main__":unittest.main()
+
+from shamlan_ai.agent import AnswerEngine
+from shamlan_ai.learning import LearningMemory
+
+class AgentAndLearningTests(unittest.TestCase):
+ def test_no_model_fallback_and_survival_memory(self):
+  with tempfile.TemporaryDirectory() as d:
+   store=MemoryStore(Path(d)/"memory.db")
+   with patch("shamlan_ai.agent.configured_advisors",return_value=[]):
+    result=AnswerEngine(store).answer("ما هي النواة؟","session")
+   self.assertEqual(result["mode"],"offline-limited")
+   recalled=LearningMemory(store.path).recall("question_answering")
+   self.assertEqual(recalled["survival"][0]["outcome"],"no_model")
+ def test_error_memory_deduplicates(self):
+  with tempfile.TemporaryDirectory() as d:
+   learning=LearningMemory(Path(d)/"memory.db")
+   first=learning.record_error("network:timeout","Timeout")
+   second=learning.record_error("network:timeout","Timeout again")
+   self.assertEqual(first,second)
+   self.assertEqual(learning.recall()["errors"][0]["occurrences"],2)
+ def test_survival_memory_records_pass_and_failure(self):
+  with tempfile.TemporaryDirectory() as d:
+   learning=LearningMemory(Path(d)/"memory.db")
+   learning.record_survival("deployment","passed",{"tests":12})
+   learning.record_survival("deployment","rolled_back",{"reason":"regression"})
+   self.assertEqual([x["outcome"] for x in learning.recall()["survival"]],["rolled_back","passed"])
