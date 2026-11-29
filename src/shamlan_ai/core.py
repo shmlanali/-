@@ -69,6 +69,22 @@ class ShamlanCore:
         if review.status == "conflicted": self.memory.set_conflicted(item_id)
         return item_id, review.confidence, review.reasons
 
+    def doctor(self) -> dict[str, object]:
+        checks: dict[str, object] = {}
+        try:
+            checks["sqlite"] = {"ok":True,"tables":len(self.memory.stats())}
+        except Exception as exc:
+            checks["sqlite"] = {"ok":False,"error":type(exc).__name__}
+        model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+        advisors = configured_advisors()
+        checks["language_model"] = {"configured":bool(model),"note":"Configuration only; endpoint connectivity is checked on first request."}
+        checks["advisors"] = {"configured":len(advisors)}
+        checks["web"] = {"host":os.getenv("SHAMLAN_WEB_HOST","127.0.0.1"),
+                         "remote_token_configured":bool(os.getenv("SHAMLAN_WEB_TOKEN","").strip())}
+        checks["workflow_engine"] = {"ok":True,"allowed_tools":4}
+        return {"ok":bool(checks["sqlite"]["ok"]),"checks":checks,
+                "next_step":None if model or advisors else "Configure SHAMLAN_LOCAL_MODEL or at least one advisor endpoint."}
+
     def status(self) -> dict[str, object]:
         advisors = configured_advisors()
         learning = LearningMemory(self.memory.path).recall("", 100)
