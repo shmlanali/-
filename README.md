@@ -1,75 +1,37 @@
 # SHAMLAN AI 0.3.0
 
-Owner-directed AI assistant with a Python core, SQLite memory, open research connectors, optional local LLM, and guarded extension deployment. Python 3.11+. No paid API is required by the core.
+Owner-directed AI assistant with a local Python/SQLite core, layered conversational and factual memory, optional OpenAI-compatible or local model advisors, open research connectors, and guarded extension deployment. Python 3.11+. No paid API is required to start; natural-language generation requires a configured local or remote model.
 
 ## Install and run
-
 ```bash
 python -m pip install -e .
+cp .env.example .env
+# configure at least one model endpoint if you want generated answers
 shamlan
-shamlan ask "اشرح لي ..."
-shamlan research "retrieval augmented generation"
-shamlan memory "..."
-shamlan status
-shamlan evaluate
 shamlan-web
 ```
+Open http://127.0.0.1:8080. The web server binds to localhost by default. Do not expose it publicly without authentication, authorization, CSRF protection and TLS.
 
-Open the local UI at http://127.0.0.1:8080. The web server binds to localhost by default. Do not expose it publicly without authentication, authorization, TLS, and request protections.
-
-## Enable question answering with a local model
-
-The built-in core does not contain a foundation model. To get generated answers rather than the explicit offline fallback, run a local OpenAI-compatible inference server (for example Ollama), then set these values in `.env`:
-
-```dotenv
-SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1
-SHAMLAN_LOCAL_MODEL=your-installed-model
-SHAMLAN_MEMORY_PATH=data/shamlan_memory.sqlite3
-```
-
-The answer engine retrieves relevant owner-reviewed knowledge, semantic memory, owner preferences, and resolved error notes before asking the local model. Model output is saved as conversation history, not promoted to verified knowledge. If the local model is unavailable, SHAMLAN reports the failure rather than inventing an answer.
-
-Optional OpenAI-compatible advisors can be configured separately with `SHAMLAN_ADVISOR_1..3_BASE_URL/MODEL/API_KEY`. Advisor outputs are untrusted suggestions; agreement is not proof. Keep API keys in the local `.env` file and never commit secrets.
-
-## Memory architecture
-
-SQLite maintains:
-- Short-term, session-scoped conversation history.
-- Owner-reviewed knowledge with candidate, verified, conflicted, and rejected states.
-- Semantic memory for preferences and durable facts.
-- Owner instructions and preferences.
-- Experience records and resolved/unresolved error memory.
-- Source URLs with access timestamps.
-- Survival/deployment records and reusable skill records.
-- Concise audit events (not hidden model reasoning).
-
-Candidate knowledge is never automatically promoted. A model answer alone is not independent evidence. Use `pending` and `review <id> approve|reject` to manage candidate facts.
-
-## Guarded self-evolution
-
-`improve <candidate.py>` performs isolated syntax validation only.
-
-`evolve <candidate.py> <extensions/module.py>` supports transactional replacement of an extension:
-1. Requires a candidate Python file inside the project.
-2. Requires a target under `extensions/`; core modules and application configuration are protected.
-3. Runs the existing regression suite before deployment.
-4. Stages the replacement and atomically swaps it into place.
-5. Runs regression tests again and restores the previous file if they fail.
-
-This is a guarded deployment mechanism, not an autonomous code-writing model. SHAMLAN does not execute arbitrary shell commands, bypass security controls, or modify its protected core merely because a prompt requests it. A model/coding agent must first produce a candidate file; the evolution pipeline validates and deploys only within the extension boundary.
-
-## Research
-
-Connectors query Wikipedia, Crossref, OpenAlex, arXiv, and GitHub public repositories. Provider failures are isolated; partial results are returned and source URLs are stored. Search results are leads, not verified facts.
+## Model configuration
+Set `SHAMLAN_ADVISOR_1_BASE_URL`, `SHAMLAN_ADVISOR_1_MODEL`, and optionally `SHAMLAN_ADVISOR_1_API_KEY` in `.env`. Up to three OpenAI-compatible advisors are supported. A local Ollama-compatible endpoint can be used if it exposes `/v1/chat/completions`. Never commit `.env` or paste secrets into prompts.
 
 ## Commands
+- `ask <question>`: answer pipeline using verified memory, recent session context and configured advisors.
+- `research <query>`: query Wikipedia, Crossref, OpenAlex, arXiv and GitHub.
+- `memory [query]`, `pending`, `review <id> approve|reject`: inspect and explicitly promote/reject candidate knowledge.
+- `advisors [question]`: consult and compare configured advisors.
+- `errors [query]`, `survival [query]`: inspect durable error and outcome memory.
+- `status`, `evaluate`, `improve <file.py>`.
+- `evolve <candidate.py> <extensions/target.py>`: guarded extension deployment. It checks baseline tests, candidate syntax, then the full regression suite; if post-deployment tests fail, it restores the prior extension file.
 
-`ask`, `research`, `memory`, `advisors`, `status`, `evaluate`, `improve`, `evolve`, `note`, `pending`, and `review` are available in English; Arabic aliases include اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، توجيه، انتظار، راجع.
+Arabic aliases are available for the main commands.
+
+## Memory layers
+SQLite stores short session history, owner notes, candidate/verified/conflicted/rejected knowledge, evidence and source references, experiences, errors, audit events, plus a separate durable learning database for recurring error fingerprints and survival/outcome records. Candidate knowledge is never automatically promoted to verified facts. External model agreement is not proof.
+
+## Self-development and safety boundaries
+SHAMLAN can preserve outcomes, reuse verified memory, identify recurring failures, and deploy tested Python extensions with rollback. It does not currently rewrite or replace its own protected core autonomously, execute arbitrary shell commands, or learn new capabilities merely from a verbal request. Candidate extension files must be authored/provided and deployment is restricted to `extensions/`; the core remains protected. This is intentional until code generation, sandboxing, security review, behavioral evaluation and owner approval are implemented.
+The web interface is a local prototype, not a production multi-user service. Advisor outputs are untrusted suggestions and cannot directly write memory or execute tools.
 
 ## Tests
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-GitHub Actions tests Python 3.11 and 3.12.
+`python -m unittest discover -s tests -v`. GitHub Actions runs the suite on Python 3.11 and 3.12.
