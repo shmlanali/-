@@ -9,7 +9,7 @@ from typing import Any
 from .brain import LocalModel
 from .tools import safe_calculate
 from .research import ResearchEngine
-from .advisors import load_env_file
+from .advisors import load_env_file, configured_advisors
 from .learning import LearningMemory
 
 ALLOWED_TOOLS = {"calculator.evaluate", "memory.search", "research.search", "status.read"}
@@ -66,7 +66,7 @@ class WorkflowEngine:
         import os
         load_env_file()
         model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
-        remote_advisors = [] if model else __import__("shamlan_ai.advisors", fromlist=["configured_advisors"]).configured_advisors()
+        remote_advisors = [] if model else configured_advisors()
         if not model and not remote_advisors:
             raise RuntimeError("Configure SHAMLAN_LOCAL_MODEL or an OpenAI-compatible advisor before workflow generation.")
         prompt = (
