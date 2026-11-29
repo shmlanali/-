@@ -33,11 +33,11 @@ def validate_workflow(value: Any) -> dict[str, Any]:
         arg = step.get("input", "{{input}}")
         if not isinstance(arg, str) or len(arg) > 2000:
             raise ValueError("step input must be a string of at most 2000 chars")
-        references = [int(value) for value in re.findall(r"\\{\\{step(\\d+)\\}\\}", arg)]
+        references = [int(value) for value in re.findall(r"\{\{step(\d+)\}\}", arg)]
         if any(reference < 1 or reference >= index for reference in references):
             raise ValueError("Workflow steps may reference only completed earlier steps.")
         if step["tool"] == "calculator.evaluate":
-            checked = re.sub(r"\\{\\{(?:input|step\\d+)\\}\\}", "1", arg)
+            checked = re.sub(r"\{\{(?:input|step\d+)\}\}", "1", arg)
             safe_calculate(checked)
         clean.append({"tool": step["tool"], "input": arg})
     return {"name": name.strip(), "description": description.strip(), "steps": clean}
