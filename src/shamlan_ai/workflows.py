@@ -66,8 +66,9 @@ class WorkflowEngine:
         import os
         load_env_file()
         model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
-        if not model:
-            raise RuntimeError("Configure SHAMLAN_LOCAL_MODEL before asking SHAMLAN to generate a workflow.")
+        remote_advisors = [] if model else __import__("shamlan_ai.advisors", fromlist=["configured_advisors"]).configured_advisors()
+        if not model and not remote_advisors:
+            raise RuntimeError("Configure SHAMLAN_LOCAL_MODEL or an OpenAI-compatible advisor before workflow generation.")
         prompt = (
             "Create a declarative JSON workflow for this user request. Return JSON only with keys "
             "name, description, steps. Each step has tool and input. Allowed tools only: "
@@ -76,9 +77,12 @@ class WorkflowEngine:
             "file operations, credentials, or unlisted tools. Request: " + request
         )
         try:
-            generated = LocalModel(
-                os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model
-            ).generate(prompt, "")
+            if model:
+                generated = LocalModel(
+                    os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model
+                ).generate(prompt, "")
+            else:
+                generated = remote_advisors[0].consult(prompt).answer
             workflow = validate_workflow(extract_json(generated))
             self._dry_run(workflow)
             skill_id = self.core.memory.add_skill(
