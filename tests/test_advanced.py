@@ -120,6 +120,18 @@ class BoundedToolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_workflow({"name":"unsafe","description":"bad","steps":[{"tool":"shell.exec","input":"rm -rf /"}]})
 
+
+    def test_model_generated_workflow_is_saved_as_candidate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            generated = '{"name":"quick-calc","description":"Calculate expression","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}'
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value=generated):
+                result = WorkflowEngine(core).propose("calculate a provided expression")
+            self.assertEqual(result["status"], "candidate")
+            self.assertEqual(core.memory.search_skills(active_only=True), [])
+            core.memory.review_skill(result["skill_id"], True)
+            self.assertEqual(WorkflowEngine(core).run("quick-calc", "6*7")["outputs"][0]["result"], 42)
+
     def test_approved_workflow_runs_only_allowlisted_steps(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
