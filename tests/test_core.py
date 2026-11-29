@@ -49,11 +49,11 @@ class MemoryTests(unittest.TestCase):
 class CoreTests(unittest.TestCase):
  def test_owner_instruction_local(self):
   with tempfile.TemporaryDirectory() as d:
-   c=ShamlanCore(MemoryStore(Path(d)/"m.db"));self.assertIn("لم يتم إرسال",c.owner_instruction("private"))
+   c=ShamlanCore(MemoryStore(Path(d)/"m.db"));self.assertIn("لا يُرسل",c.owner_instruction("private"))
  def test_plan_ask_and_candidate(self):
   with tempfile.TemporaryDirectory() as d:
    c=ShamlanCore(MemoryStore(Path(d)/"m.db"));self.assertEqual(len(c.plan("goal")),5)
-   self.assertEqual(c.ask("hello")["mode"],"offline-core")
+   self.assertEqual(c.ask("hello")["mode"],"offline-limited")
    c.submit_knowledge("model","answer",["model"],0)
    self.assertEqual(c.memory.pending()[0]["status"],"candidate")
 
