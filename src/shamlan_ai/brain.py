@@ -12,8 +12,8 @@ from .advisors import configured_advisors
 
 class LocalModel:
     """OpenAI-compatible model endpoint (for example Ollama's /v1 endpoint)."""
-    def __init__(self, base_url: str, model: str, timeout: int = 90) -> None:
-        self.base_url, self.model, self.timeout = base_url.rstrip("/"), model, timeout
+    def __init__(self, base_url: str, model: str, timeout: int = 90, api_key: str = "") -> None:
+        self.base_url, self.model, self.timeout, self.api_key = base_url.rstrip("/"), model, timeout, api_key
 
     def generate(self, question: str, context: str, system_prompt: str | None = None) -> str:
         system = system_prompt or (
@@ -32,7 +32,7 @@ class LocalModel:
         }).encode("utf-8")
         request = urllib.request.Request(
             self.base_url + "/chat/completions", data=payload,
-            headers={"Content-Type": "application/json"}
+            headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})}
         )
         with urllib.request.urlopen(request, timeout=self.timeout) as response:
             data = json.loads(response.read().decode("utf-8"))
@@ -73,8 +73,15 @@ class AnswerEngine:
         memory_context = "\n".join(
             f"- [{item['kind']}] {item['text']}" for item in context_items
         )
-        base = os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1")
-        model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+        # Prefer a cloud primary for synthesis; use a local model when no cloud primary is set.
+        primary_base = os.getenv("SHAMLAN_PRIMARY_BASE_URL", "").strip()
+        primary_model = os.getenv("SHAMLAN_PRIMARY_MODEL", "").strip()
+        primary_key = os.getenv("SHAMLAN_PRIMARY_API_KEY", "").strip()
+        if not primary_model:
+            primary_base = os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1")
+            primary_model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
+            primary_key = ""
+        model = primary_model
 
         # Advisors receive only the current question, not private memory or owner notes.
         advisor_answers, advisor_errors = self._consult_advisors(question)
@@ -91,8 +98,8 @@ class AnswerEngine:
         model_error: str | None = None
         if model:
             try:
-                answer = LocalModel(base, model).generate(question, synthesis_context)
-                mode = "multi-agent" if advisor_answers else "local-model"
+                answer = LocalModel(primary_base, model, api_key=primary_key).generate(question, synthesis_context)
+                mode = "multi-agent" if advisor_answers else ("cloud-primary" if primary_key else "local-model")
             except Exception as exc:
                 model_error = type(exc).__name__
                 self.memory.add_error(
@@ -130,6 +137,7 @@ class AnswerEngine:
             "advisors_answered": len(advisor_answers),
             "advisors_failed": len(advisor_errors),
             "primary_model_configured": bool(model),
+            "cloud_primary_configured": bool(os.getenv("SHAMLAN_PRIMARY_MODEL", "").strip()),
             "primary_model_error": model_error,
         })
         return {
@@ -142,7 +150,8 @@ class AnswerEngine:
                 "advisor_count": len(advisor_answers),
                 "advisor_errors": advisor_errors,
                 "primary_model_configured": bool(model),
-                "synthesis": mode == "multi-agent",
+                "cloud_primary_configured": bool(os.getenv("SHAMLAN_PRIMARY_MODEL", "").strip()),
+                "synthesis": mode in {"multi-agent", "cloud-primary"},
             },
             "notice": (
                 "Advisor outputs are unverified suggestions. Agreement is not proof; "
