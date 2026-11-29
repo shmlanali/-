@@ -1,4 +1,7 @@
 import os
+import json
+import threading
+import urllib.request
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +15,7 @@ from shamlan_ai.memory import MemoryStore
 from shamlan_ai.core import ShamlanCore
 from shamlan_ai.tools import safe_calculate
 from shamlan_ai.workflows import WorkflowEngine, validate_workflow
-from shamlan_ai.web import serve
+from shamlan_ai.web import serve, create_server
 
 class ExtendedMemoryTests(unittest.TestCase):
     def test_semantic_memory_and_retrieval(self):
@@ -144,6 +147,26 @@ class BoundedToolTests(unittest.TestCase):
 
 
 
+
+
+    def test_web_api_executes_bounded_tool_end_to_end(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            server = create_server("127.0.0.1", 0, core=core)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                url = f"http://127.0.0.1:{server.server_address[1]}/api/tool"
+                request = urllib.request.Request(url, data=json.dumps({"text":"احسب 8*9"}).encode(),
+                    headers={"Content-Type":"application/json"}, method="POST")
+                with urllib.request.urlopen(request, timeout=5) as response:
+                    payload = json.loads(response.read().decode())
+                self.assertEqual(payload["answer"]["result"], 72)
+                self.assertEqual(payload["mode"], "tool-executed")
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
 
     def test_remote_web_binding_requires_bearer_token(self):
         with patch.dict(os.environ, {"SHAMLAN_WEB_TOKEN":""}):
