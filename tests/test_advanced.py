@@ -57,6 +57,22 @@ class EvolutionTests(unittest.TestCase):
                 apply_candidate(candidate, "src/shamlan_ai/core.py", root)
 
 
+class EvolutionRollbackTests(unittest.TestCase):
+
+    def test_failed_deployment_restores_previous_extension(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate = root / "candidate.py"
+            candidate.write_text("VALUE = 2\n", encoding="utf-8")
+            target = root / "extensions" / "plugin.py"
+            target.parent.mkdir()
+            target.write_text("VALUE = 1\n", encoding="utf-8")
+            with patch("shamlan_ai.evolution.run_tests", side_effect=[{"passed": True}, {"passed": False}]), patch("shamlan_ai.evolution.validate_candidate", return_value={"passed": True}):
+                result = apply_candidate(candidate, "extensions/plugin.py", root)
+            self.assertFalse(result["applied"])
+            self.assertTrue(result["rolled_back"])
+            self.assertEqual(target.read_text(encoding="utf-8"), "VALUE = 1\n")
+
 class IntegratedAgentTests(unittest.TestCase):
     def test_local_model_is_used_when_configured(self):
         with tempfile.TemporaryDirectory() as directory:
