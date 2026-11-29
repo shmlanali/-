@@ -139,6 +139,14 @@ class BoundedToolTests(unittest.TestCase):
             safe_calculate("__import__('os').system('id')")
 
 
+
+    def test_core_uses_configured_memory_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "configured.sqlite3")
+            with patch.dict(os.environ, {"SHAMLAN_MEMORY_PATH":path}):
+                core = ShamlanCore()
+            self.assertEqual(core.memory.path, Path(path))
+
     def test_owner_can_write_durable_semantic_memory(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
