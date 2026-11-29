@@ -85,6 +85,19 @@ class IntegratedAgentTests(unittest.TestCase):
             self.assertEqual(result["advisor_count"], 1)
             self.assertIn("local answer", result["answer"])
 
+
+    def test_local_model_synthesizes_multiple_advisors(self):
+        class FakeAdvisor:
+            name = "remote"
+            def consult(self, prompt):
+                return Advice("remote", "remote proposal", [])
+        with tempfile.TemporaryDirectory() as directory:
+            memory = MemoryStore(Path(directory) / "memory.db")
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"local"}), patch("shamlan_ai.agent.configured_advisors", return_value=[FakeAdvisor()]), patch("shamlan_ai.agent.LocalModel.generate", side_effect=["local proposal","unified answer"]):
+                result = IntegratedAnswerEngine(memory).answer("question", "session")
+            self.assertIn("unified answer", result["answer"])
+            self.assertTrue(result["disagreement_detected"])
+
     def test_remote_advisors_do_not_receive_stored_context_by_default(self):
         class FakeAdvisor:
             name = "fake"
