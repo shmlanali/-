@@ -257,10 +257,28 @@ class BoundedToolTests(unittest.TestCase):
             with patch("shamlan_ai.workflows.ResearchEngine.search", side_effect=OSError("offline")):
                 with self.assertRaises(OSError):
                     WorkflowEngine(core).run("researcher","test query")
-            saved = core.memory.search_skills("researcher")[0]
+            saved = core.memory.search_skills("researcher", active_only=False)[0]
             self.assertEqual(saved["failure_count"], 1)
+            self.assertEqual(saved["status"], "rejected")
 
 
+
+
+    def test_failed_upgrade_restores_previous_active_workflow(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            original = {"name":"lookup","description":"stable","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}
+            sid = core.memory.add_skill("lookup","stable",__import__("json").dumps(original))
+            core.memory.review_skill(sid, True)
+            replacement = {"name":"lookup","description":"new research step","steps":[{"tool":"research.search","input":"{{input}}"}]}
+            core.memory.add_skill("lookup","new research step",__import__("json").dumps(replacement))
+            core.memory.review_skill(sid, True)
+            with patch("shamlan_ai.workflows.ResearchEngine.search", side_effect=OSError("offline")):
+                with self.assertRaises(OSError):
+                    WorkflowEngine(core).run("lookup","query")
+            restored = core.memory.search_skills("lookup", active_only=True)[0]
+            self.assertEqual(restored["description"], "stable")
+            self.assertEqual(WorkflowEngine(core).run("lookup","6*7")["outputs"][0]["result"], 42)
 
     def test_remote_advisor_can_generate_validated_workflow(self):
         class FakeAdvisor:
