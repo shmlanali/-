@@ -15,50 +15,82 @@ PAGE="""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta nam
 <div class="panel"><textarea id="q" placeholder="اكتب سؤالك أو هدفك هنا..."></textarea><div class="actions"><button onclick="send('ask')">اسأل</button><button onclick="send('research')">ابحث في المصادر</button><button onclick="send('status')">حالة النظام</button><button onclick="send('doctor')">فحص النظام</button><button onclick="send('memory')">الذاكرة</button><button onclick="send('tool')">نفّذ أداة</button><button onclick="send('learn')">تعلّم مهمة</button><button onclick="send('run')">شغّل سير عمل</button><button onclick="send('remember')">احفظ في الذاكرة</button></div></div><div id="out" class="result"></div><div class="hint">لا تُرسل مفاتيح أو أسرار إلى المستشارين. لا تُعتمد المعلومات تلقائياً.</div></div>
 <script>async function send(action){let q=document.getElementById('q').value;let out=document.getElementById('out');out.textContent='جارٍ التنفيذ...';try{let r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q})});let d=await r.json();out.textContent=JSON.stringify(d,null,2)}catch(e){out.textContent='تعذر الاتصال بالنواة: '+e}}</script></html>"""
 
+def create_server(host: str = "127.0.0.1", port: int = 8080,
+                  core: ShamlanCore | None = None, token: str = "") -> ThreadingHTTPServer:
+    if host not in {"127.0.0.1","localhost","::1"} and not token:
+        raise RuntimeError("Remote web binding requires SHAMLAN_WEB_TOKEN; use localhost for local-only access.")
+    app_core = core or ShamlanCore()
+    class Handler(BaseHTTPRequestHandler):
+        def _send(self,status:int,payload:bytes,kind:str)->None:
+            self.send_response(status)
+            self.send_header("Content-Type",kind)
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cache-Control","no-store")
+            self.end_headers()
+            self.wfile.write(payload)
+        def do_GET(self)->None:
+            if self.path=="/":
+                self._send(200,PAGE.encode(),"text/html; charset=utf-8")
+            else:
+                self._send(404,b"not found","text/plain")
+        def do_POST(self)->None:
+            if host not in {"127.0.0.1","localhost","::1"} and self.headers.get("Authorization") != "Bearer " + token:
+                self._send(401,b"unauthorized","text/plain")
+                return
+            allowed={"/api/ask","/api/research","/api/status","/api/memory","/api/tool",
+                     "/api/learn","/api/run","/api/remember","/api/rollback","/api/history","/api/doctor"}
+            if self.path not in allowed:
+                self._send(404,b'{"error":"not found"}',"application/json")
+                return
+            try:
+                if "application/json" not in self.headers.get("Content-Type",""):
+                    raise ValueError("Content-Type must be application/json")
+                length=int(self.headers.get("Content-Length","0"))
+                if length < 0 or length > 20000:
+                    raise ValueError("request size out of range")
+                body=json.loads(self.rfile.read(length) or b"{}")
+                text=body.get("text","")
+                if not isinstance(text,str):
+                    raise ValueError("text must be string")
+                if self.path in {"/api/ask","/api/tool"}:
+                    result=app_core.ask(text)
+                elif self.path=="/api/remember":
+                    fields=[x.strip() for x in text.split("|",2)]
+                    if len(fields)!=3: raise ValueError("Use category | key | value")
+                    result={"message":app_core.remember(*fields)}
+                elif self.path=="/api/learn":
+                    result=WorkflowEngine(app_core).propose(text)
+                elif self.path=="/api/run":
+                    name,_,value=text.partition("|")
+                    result=WorkflowEngine(app_core).run(name.strip(),value.strip())
+                elif self.path=="/api/rollback":
+                    app_core.memory.rollback_skill(text.strip())
+                    result={"ok":True,"message":"previous workflow version restored"}
+                elif self.path=="/api/history":
+                    result=app_core.memory.skill_history(text.strip())
+                elif self.path=="/api/research":
+                    result=ResearchEngine(app_core.memory).search(text)
+                elif self.path=="/api/memory":
+                    result={"verified":app_core.memory.search(text),
+                            "context":app_core.memory.retrieve_context(text,limit=20),
+                            "recent_session":app_core.memory.short_history("default",12),
+                            "learning":LearningMemory(app_core.memory.path).recall(text,10),
+                            "counts":app_core.memory.stats()}
+                elif self.path=="/api/doctor":
+                    result=app_core.doctor()
+                else:
+                    result=app_core.status()
+                self._send(200,json.dumps(result,ensure_ascii=False).encode(),"application/json; charset=utf-8")
+            except Exception as exc:
+                self._send(400,json.dumps({"error":str(exc)}).encode(),"application/json; charset=utf-8")
+        def log_message(self,format,*args): pass
+    return ThreadingHTTPServer((host,port),Handler)
+
 def serve(host:str|None=None,port:int|None=None)->None:
     load_env_file()
     host=host or os.getenv("SHAMLAN_WEB_HOST","127.0.0.1")
     port=port or int(os.getenv("SHAMLAN_WEB_PORT","8080"))
     token=os.getenv("SHAMLAN_WEB_TOKEN","").strip()
-    if host not in {"127.0.0.1","localhost","::1"} and not token:
-        raise RuntimeError("Remote web binding requires SHAMLAN_WEB_TOKEN; use localhost for local-only access.")
-    core=ShamlanCore()
-    class Handler(BaseHTTPRequestHandler):
-        def _send(self,status:int,payload:bytes,kind:str)->None:
-            self.send_response(status);self.send_header("Content-Type",kind);self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(payload)
-        def do_GET(self)->None:
-            if self.path=="/":self._send(200,PAGE.encode(),"text/html; charset=utf-8")
-            else:self._send(404,b"not found","text/plain")
-        def do_POST(self)->None:
-            if host not in {"127.0.0.1","localhost","::1"} and self.headers.get("Authorization") != "Bearer " + token:
-                self._send(401,b"unauthorized","text/plain");return
-            if self.path not in {"/api/ask","/api/research","/api/status","/api/memory","/api/tool","/api/learn","/api/run","/api/remember","/api/rollback","/api/history","/api/doctor"}:self._send(404,b'{"error":"not found"}',"application/json");return
-            try:
-                if "application/json" not in self.headers.get("Content-Type",""):
-                    raise ValueError("Content-Type must be application/json")
-                length=int(self.headers.get("Content-Length","0"))
-                if length < 0 or length > 20000:raise ValueError("request size out of range")
-                body=json.loads(self.rfile.read(length) or b"{}");text=body.get("text","")
-                if not isinstance(text,str):raise ValueError("text must be string")
-                if self.path in {"/api/ask","/api/tool"}:result=core.ask(text)
-                elif self.path=="/api/remember":
-                    fields=[x.strip() for x in text.split("|",2)]
-                    if len(fields)!=3:raise ValueError("Use category | key | value")
-                    result={"message":core.remember(*fields)}
-                elif self.path=="/api/learn":result=WorkflowEngine(core).propose(text)
-                elif self.path=="/api/run":
-                    name,_,value=text.partition("|")
-                    result=WorkflowEngine(core).run(name.strip(),value.strip())
-                elif self.path=="/api/rollback":
-                    core.memory.rollback_skill(text.strip())
-                    result={"ok":True,"message":"previous workflow version restored"}
-                elif self.path=="/api/history":result=core.memory.skill_history(text.strip())
-                elif self.path=="/api/doctor":result=core.doctor()
-                elif self.path=="/api/research":result=ResearchEngine(core.memory).search(text)
-                elif self.path=="/api/memory":result={"verified":core.memory.search(text),"context":core.memory.retrieve_context(text,limit=20),"recent_session":core.memory.short_history("default",12),"learning":LearningMemory(core.memory.path).recall(text,10),"counts":core.memory.stats()}
-                else:result=core.status()
-                self._send(200,json.dumps(result,ensure_ascii=False).encode(),"application/json; charset=utf-8")
-            except Exception as exc:self._send(400,json.dumps({"error":str(exc)}).encode(),"application/json")
-        def log_message(self,format,*args):pass
+    server=create_server(host,port,token=token)
     print(f"SHAMLAN AI web: http://{host}:{port}")
-    ThreadingHTTPServer((host,port),Handler).serve_forever()
+    server.serve_forever()
