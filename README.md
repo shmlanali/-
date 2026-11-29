@@ -16,7 +16,7 @@ Open http://127.0.0.1:8080. The web server binds to localhost by default. Non-lo
 
 ## Model configuration
 
-For local inference, set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and `SHAMLAN_LOCAL_MODEL=<installed-model-name>`. SHAMLAN calls the OpenAI-compatible `/chat/completions` endpoint. Up to three additional advisors can be configured with `SHAMLAN_ADVISOR_1..3_BASE_URL/MODEL/API_KEY`. Keep credentials in local `.env`; never commit secrets. Recent dialogue and owner notes are not sent to remote advisors unless `SHAMLAN_SEND_CONTEXT_TO_ADVISORS=true`; the current question is sent to configured advisors.
+For a zero-API-cost local setup, install [Ollama](https://ollama.com), run `ollama pull qwen2.5:7b`, then start the Ollama service with `ollama serve`. Set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and `SHAMLAN_LOCAL_MODEL=qwen2.5:7b` in `.env`. SHAMLAN calls the OpenAI-compatible `/chat/completions` endpoint. Run `shamlan doctor` to confirm the model is reachable before asking questions. The model download requires sufficient disk space and RAM; smaller models can be selected if the machine is constrained. Up to three additional advisors can be configured with `SHAMLAN_ADVISOR_1..3_BASE_URL/MODEL/API_KEY`. Keep credentials in local `.env`; never commit secrets. Recent dialogue and owner notes are not sent to remote advisors unless `SHAMLAN_SEND_CONTEXT_TO_ADVISORS=true`; the current question is sent to configured advisors.
 
 ## Capabilities
 
