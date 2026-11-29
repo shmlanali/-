@@ -85,6 +85,21 @@ class MemoryStore:
                 CREATE TABLE IF NOT EXISTS audit_log (
                     id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL,
                     details_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS semantic_memory (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL,
+                    key TEXT NOT NULL, value TEXT NOT NULL, confidence REAL NOT NULL DEFAULT 0.5,
+                    source TEXT NOT NULL DEFAULT 'conversation', created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL, UNIQUE(category,key));
+                CREATE TABLE IF NOT EXISTS survival_memory (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, component TEXT NOT NULL,
+                    version TEXT NOT NULL, backup_path TEXT NOT NULL DEFAULT '',
+                    health TEXT NOT NULL, details_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS skills (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
+                    description TEXT NOT NULL, procedure TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'candidate', success_count INTEGER NOT NULL DEFAULT 0,
+                    failure_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
                 CREATE INDEX IF NOT EXISTS idx_knowledge_status ON knowledge(status);
                 CREATE INDEX IF NOT EXISTS idx_short_session ON short_memory(session_id);
             """)
@@ -201,8 +216,69 @@ class MemoryStore:
                 metadata_json=excluded.metadata_json""",
                 (url, title, source_type, utc_now(), json.dumps(metadata or {}, ensure_ascii=False)))
 
+
+    def remember_semantic(self, category: str, key: str, value: str,
+                          confidence: float = 0.5, source: str = "conversation") -> None:
+        if not 0 <= confidence <= 1: raise ValueError("confidence must be between 0 and 1")
+        now = utc_now()
+        with self._connect() as conn:
+            conn.execute("""INSERT INTO semantic_memory(category,key,value,confidence,source,created_at,updated_at)
+                VALUES(?,?,?,?,?,?,?) ON CONFLICT(category,key) DO UPDATE SET
+                value=excluded.value,confidence=excluded.confidence,source=excluded.source,updated_at=excluded.updated_at""",
+                (category, key, value, confidence, source, now, now))
+        self._audit("memory.semantic_upsert", {"category": category, "key_length": len(key)})
+
+    def retrieve_context(self, query: str, limit: int = 8) -> list[dict[str, str]]:
+        terms = [x for x in query.split() if len(x) > 2][:8]
+        found: list[dict[str, str]] = []
+        with self._connect() as conn:
+            rows = conn.execute("SELECT title,content FROM knowledge WHERE status='verified' ORDER BY confidence DESC,id DESC LIMIT 100").fetchall()
+            for row in rows:
+                text = f"{row['title']}: {row['content']}"
+                if not terms or any(term.casefold() in text.casefold() for term in terms):
+                    found.append({"kind":"verified_knowledge","text":text})
+                    if len(found) >= limit: return found
+            for row in conn.execute("SELECT category,key,value FROM semantic_memory ORDER BY confidence DESC,updated_at DESC LIMIT 100"):
+                text = f"{row['category']} / {row['key']}: {row['value']}"
+                if not terms or any(term.casefold() in text.casefold() for term in terms):
+                    found.append({"kind":"semantic_memory","text":text})
+                    if len(found) >= limit: return found
+            for row in conn.execute("SELECT note FROM owner_notes ORDER BY id DESC LIMIT 30"):
+                if not terms or any(term.casefold() in row["note"].casefold() for term in terms):
+                    found.append({"kind":"owner_preference","text":row["note"]})
+                    if len(found) >= limit: return found
+            for row in conn.execute("SELECT error,solution FROM errors WHERE resolved=1 ORDER BY id DESC LIMIT 30"):
+                text = f"خطأ سابق: {row['error']}؛ الحل: {row['solution']}"
+                if not terms or any(term.casefold() in text.casefold() for term in terms):
+                    found.append({"kind":"resolved_error","text":text})
+                    if len(found) >= limit: return found
+        return found[:limit]
+
+    def resolve_error(self, error_id: int, solution: str) -> None:
+        with self._connect() as conn:
+            cur = conn.execute("UPDATE errors SET solution=?,resolved=1 WHERE id=?", (solution,error_id))
+            if not cur.rowcount: raise KeyError(error_id)
+        self._audit("memory.error_resolved", {"id":error_id})
+
+    def record_survival(self, component: str, version: str, health: str,
+                        backup_path: str = "", details: dict[str, Any] | None = None) -> int:
+        with self._connect() as conn:
+            cur = conn.execute("""INSERT INTO survival_memory(component,version,backup_path,health,details_json,created_at)
+                VALUES(?,?,?,?,?,?)""", (component,version,backup_path,health,
+                json.dumps(details or {},ensure_ascii=False),utc_now()))
+            return int(cur.lastrowid)
+
+    def add_skill(self, name: str, description: str, procedure: str = "") -> int:
+        with self._connect() as conn:
+            cur = conn.execute("""INSERT INTO skills(name,description,procedure,status,updated_at)
+                VALUES(?,?,?,'candidate',?) ON CONFLICT(name) DO UPDATE SET
+                description=excluded.description,procedure=excluded.procedure,updated_at=excluded.updated_at""",
+                (name,description,procedure,utc_now()))
+            return int(cur.lastrowid or 0)
+
     def stats(self) -> dict[str, int]:
-        tables = ("knowledge", "short_memory", "experiences", "errors", "sources", "owner_notes")
+        tables = ("knowledge", "short_memory", "experiences", "errors", "sources", "owner_notes",
+                  "semantic_memory", "survival_memory", "skills", "audit_log")
         with self._connect() as conn:
             return {table: int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
                     for table in tables}
