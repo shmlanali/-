@@ -12,13 +12,13 @@ from .workflows import WorkflowEngine
 HELP="""Commands: ask <text> | research <text> | memory [query] | advisors [question]
 status | doctor | evaluate | improve <file.py> | evolve <candidate.py> <extensions/target.py>
 tool < /calc expression | /research query | /memory query | /status | /note text >\nerrors [query] | survival [query] | skills [query] | learn-skill name | description | procedure
-skill-review <id> approve|reject | skill-rollback <name> | skill-history <name> | learn-task <request> | run-skill <name> | note <text> | pending | review <id> approve|reject | help | exit
+remember category | key | value | skill-review <id> approve|reject | skill-rollback <name> | skill-history <name> | learn-task <request> | run-skill <name> | remember category | key | value | note <text> | pending | review <id> approve|reject | help | exit
 الأوامر: اسأل، ابحث، ذاكرة، مستشارون، حالة، قيّم، حسّن، طوّر، أخطاء، نجاة، توجيه، انتظار، راجع
 """
 ALIASES={"اسأل":"ask","اسال":"ask","ابحث":"research","ذاكرة":"memory","مستشارون":"advisors",
          "حالة":"status","فحص":"doctor","أداة":"tool","اداة":"tool","قيّم":"evaluate","قيم":"evaluate","حسّن":"improve","حسن":"improve",
          "طوّر":"evolve","طور":"evolve","أخطاء":"errors","اخطاء":"errors","نجاة":"survival",
-         "نجاه":"survival","مهارات":"skills","تعلم-مهارة":"learn-skill","راجع-مهارة":"skill-review","تعلم-مهمة":"learn-task","نفذ-مهارة":"run-skill","تراجع-مهارة":"skill-rollback","سجل-مهارة":"skill-history","توجيه":"note","انتظار":"pending","راجع":"review"}
+         "نجاه":"survival","مهارات":"skills","تعلم-مهارة":"learn-skill","راجع-مهارة":"skill-review","تعلم-مهمة":"learn-task","نفذ-مهارة":"run-skill","تراجع-مهارة":"skill-rollback","سجل-مهارة":"skill-history","توجيه":"note","تذكر":"remember","انتظار":"pending","راجع":"review"}
 
 def execute(core:ShamlanCore,parts:list[str])->str:
     if not parts:return ""
