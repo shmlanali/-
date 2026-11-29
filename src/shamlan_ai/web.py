@@ -24,13 +24,13 @@ def serve(host:str|None=None,port:int|None=None)->None:
             if self.path=="/":self._send(200,PAGE.encode(),"text/html; charset=utf-8")
             else:self._send(404,b"not found","text/plain")
         def do_POST(self)->None:
-            if self.path not in {"/api/ask","/api/research","/api/status","/api/memory"}:self._send(404,b'{"error":"not found"}',"application/json");return
+            if self.path not in {"/api/ask","/api/research","/api/status","/api/memory","/api/tool"}:self._send(404,b'{"error":"not found"}',"application/json");return
             try:
                 length=int(self.headers.get("Content-Length","0"))
                 if length>20000:raise ValueError("request too large")
                 body=json.loads(self.rfile.read(length) or b"{}");text=body.get("text","")
                 if not isinstance(text,str):raise ValueError("text must be string")
-                if self.path=="/api/ask":result=core.ask(text)
+                if self.path in {"/api/ask","/api/tool"}:result=core.ask(text)
                 elif self.path=="/api/research":result=ResearchEngine(core.memory).search(text)
                 elif self.path=="/api/memory":result={"verified":core.memory.search(text),"context":core.memory.retrieve_context(text,limit=20),"recent_session":core.memory.short_history("default",12),"learning":LearningMemory(core.memory.path).recall(text,10),"counts":core.memory.stats()}
                 else:result=core.status()
