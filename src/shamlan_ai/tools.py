@@ -58,6 +58,12 @@ class TaskRouter:
             from .research import ResearchEngine
             return {"tool":"research.search","ok":True,
                     "result":ResearchEngine(self.core.memory).search(query)}
+        if lower.startswith(("/run-skill ", "نفذ مهارة ")):
+            command = raw.split(" ", 1)[1]
+            name, _, value = command.partition("|")
+            from .workflows import WorkflowEngine
+            return {"tool":"workflow.run","ok":True,
+                    "result":WorkflowEngine(self.core).run(name.strip(),value.strip())}
         if lower.startswith(("/note ", "سجل توجيه ")):
             note = raw.split(" ", 1)[1]
             return {"tool":"owner.note","ok":True,"result":self.core.owner_instruction(note)}
