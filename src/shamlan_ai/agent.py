@@ -65,7 +65,25 @@ class AnswerEngine:
                 failures.append(f"{advisor.name}: {type(exc).__name__}")
                 self.memory.add_error(f"advisor_failure:{advisor.name}:{type(exc).__name__}", "Retry later or check endpoint configuration.")
                 self.learning.record_error(f"advisor:{advisor.name}:{type(exc).__name__}", str(exc), "Check endpoint configuration and retry.")
-        if not responses:
+        disagreement = bool(responses and len({x.answer.strip().casefold() for x in responses}) > 1)
+        if local_model and len(responses) > 1:
+            try:
+                synthesis_context = "\\n\\n".join(
+                    f"ADVISOR {item.advisor}:\\n{item.answer}" for item in responses
+                )
+                answer = LocalModel(
+                    os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), local_model
+                ).generate(
+                    "Synthesize the advisors into one direct answer to the question. Resolve disagreements explicitly, "
+                    "do not invent evidence, and state uncertainty. Answer in the question's language.\\nQuestion: " + q,
+                    synthesis_context
+                )
+            except Exception as exc:
+                failures.append(f"local-synthesis: {type(exc).__name__}")
+                self.learning.record_error("local-synthesis:" + type(exc).__name__, str(exc), "Check local model endpoint.")
+                comparison = compare_advice(responses)
+                answer = "\\n\\n".join(f"**{item['advisor']}**\\n{item['answer']}" for item in comparison["answers"])
+        elif not responses:
             answer = (
                 "لم يتم إعداد نموذج لغوي متصل أو تعذر الوصول إليه. الذاكرة والبحث المحلي يعملان، "
                 "لكن لا أستطيع توليد إجابة معرفية كاملة دون نموذج. أضف مستشاراً محلياً أو متوافقاً مع OpenAI عبر .env."
@@ -84,5 +102,5 @@ class AnswerEngine:
             "advisor_failures": failures,
         })
         return {"answer": answer, "advisor_count": len(responses), "memory_hits": len(known), "research": research_data,
-                "disagreement_detected": bool(responses and len({x.answer.strip().casefold() for x in responses}) > 1),
+                "disagreement_detected": disagreement,
                 "failures": failures, "session_id": session_id, "mode": "advisor-assisted" if responses else "offline-limited"}
