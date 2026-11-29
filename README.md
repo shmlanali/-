@@ -36,7 +36,7 @@ The web UI exposes ask, research, status, memory, explicit memory saving, bounde
 
 ## Memory and learning
 
-SQLite stores session history, owner notes, candidate/verified/conflicted/rejected knowledge, evidence and source references, experiences, errors, semantic preferences, approved skills, survival outcomes and concise audit events. A separate durable learning database deduplicates recurring error fingerprints and stores success/failure evidence. Model output alone is never promoted to verified fact.
+SQLite stores session history, owner notes, candidate/verified/conflicted/rejected knowledge, evidence and source references, experiences, errors, semantic preferences, approved skills, survival outcomes and concise audit events. A separate durable learning database deduplicates recurring error fingerprints and stores success/failure evidence. Workflow success/failure counters and automatic runtime rollback feed the survival memory. Model output alone is never promoted to verified fact.
 
 ## Self-development boundaries
 
