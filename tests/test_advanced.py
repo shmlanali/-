@@ -180,6 +180,7 @@ class BoundedToolTests(unittest.TestCase):
                 WorkflowEngine(core).propose("scale expression")
                 WorkflowEngine(core).propose("double expression")
             self.assertEqual(WorkflowEngine(core).run("scale","3+1")["outputs"][0]["result"], 8)
+            self.assertEqual(core.memory.search_skills("scale")[0]["success_count"], 1)
             core.memory.rollback_skill("scale")
             self.assertEqual(WorkflowEngine(core).run("scale","3+1")["outputs"][0]["result"], 4)
 
@@ -194,6 +195,19 @@ class BoundedToolTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     WorkflowEngine(core).propose("replace stable workflow")
             self.assertEqual(WorkflowEngine(core).run("stable","2+2")["outputs"][0]["result"], 4)
+
+
+    def test_workflow_failure_is_recorded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            workflow = {"name":"researcher","description":"research","steps":[{"tool":"research.search","input":"{{input}}"}]}
+            sid = core.memory.add_skill("researcher","research",__import__("json").dumps(workflow))
+            core.memory.review_skill(sid, True)
+            with patch("shamlan_ai.workflows.ResearchEngine.search", side_effect=OSError("offline")):
+                with self.assertRaises(OSError):
+                    WorkflowEngine(core).run("researcher","test query")
+            saved = core.memory.search_skills("researcher")[0]
+            self.assertEqual(saved["failure_count"], 1)
 
     def test_approved_workflow_runs_only_allowlisted_steps(self):
         with tempfile.TemporaryDirectory() as directory:
