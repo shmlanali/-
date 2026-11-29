@@ -205,6 +205,16 @@ class BoundedToolTests(unittest.TestCase):
             self.assertTrue(result["checks"]["sqlite"]["ok"])
             self.assertFalse(result["checks"]["language_model"]["configured"])
 
+
+    def test_owner_can_request_a_task_and_receive_executed_workflow_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            generated = '{"name":"owner-calc","description":"calculate requested expression","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}'
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":"fake"}), patch("shamlan_ai.workflows.LocalModel.generate", return_value=generated):
+                result = core.ask("نفذ مهمة 12 * (3 + 2)")
+            self.assertEqual(result["mode"], "tool-executed")
+            self.assertEqual(result["answer"]["result"]["result"]["outputs"][0]["result"], 60)
+
     def test_core_routes_explicit_calculation(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
