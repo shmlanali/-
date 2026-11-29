@@ -33,7 +33,9 @@ button{background:#a8c7fa;color:#172033;border:0;border-radius:18px;padding:11px
 <p class="hint">أدخل بيانات مزود متوافق مع OpenAI API. عنوان Base URL عادة ينتهي بـ /v1. تحفظ المفاتيح في ملف .env المحلي المستثنى من Git، ولا تظهر في نتائج الفحص.</p>
 <div class="section">النموذج المحلي (اختياري)</div>
 <div class="grid"><label>عنوان النموذج المحلي<input id="local_base" placeholder="http://127.0.0.1:11434/v1"></label><label>اسم النموذج المحلي<input id="local_model" placeholder="qwen2.5:7b"></label></div>
-<div class="section">المستشارون (حتى 3)</div>
+<div class="section">العقل السحابي الرئيسي — يصوغ الإجابة النهائية</div>
+<div class="grid"><label>عنوان Base URL<input id="primary_base" placeholder="https://provider.example/v1"></label><label>اسم النموذج<input id="primary_model" placeholder="اسم النموذج الرئيسي"></label><label>مفتاح API<input id="primary_key" type="password" autocomplete="new-password" placeholder="مفتاح المزود"></label></div>
+<div class="section">المستشارون (حتى 3، يعملون بالتوازي)</div>
 <div class="grid">
 <div><b>المستشار 1</b><input id="a1_name" placeholder="اسم المزود - مثلاً Gemini"><input id="a1_base" placeholder="https://API-BASE/v1"><input id="a1_model" placeholder="اسم النموذج"><input id="a1_key" type="password" autocomplete="new-password" placeholder="مفتاح API"></div>
 <div><b>المستشار 2</b><input id="a2_name" placeholder="اسم المزود - مثلاً OpenAI"><input id="a2_base" placeholder="https://API-BASE/v1"><input id="a2_model" placeholder="اسم النموذج"><input id="a2_key" type="password" autocomplete="new-password" placeholder="مفتاح API"></div>
@@ -49,9 +51,9 @@ button{background:#a8c7fa;color:#172033;border:0;border-radius:18px;padding:11px
 async function post(path,payload={}){const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
 function show(d){document.getElementById('out').textContent=JSON.stringify(d,null,2)}
 async function send(action){const out=document.getElementById('out');out.textContent='جارٍ التنفيذ...';try{show(await post(action,{text:document.getElementById('q').value}))}catch(e){out.textContent='خطأ: '+e.message}}
-async function configure(){const out=document.getElementById('out');out.textContent='جارٍ حفظ الإعدادات محلياً...';const s={SHAMLAN_LOCAL_BASE_URL:local_base.value,SHAMLAN_LOCAL_MODEL:local_model.value};
+async function configure(){const out=document.getElementById('out');out.textContent='جارٍ حفظ الإعدادات محلياً...';const s={SHAMLAN_LOCAL_BASE_URL:local_base.value,SHAMLAN_LOCAL_MODEL:local_model.value,SHAMLAN_PRIMARY_BASE_URL:primary_base.value,SHAMLAN_PRIMARY_MODEL:primary_model.value,SHAMLAN_PRIMARY_API_KEY:primary_key.value};
 for(let i=1;i<=3;i++){s['SHAMLAN_ADVISOR_'+i+'_NAME']=document.getElementById('a'+i+'_name').value;s['SHAMLAN_ADVISOR_'+i+'_BASE_URL']=document.getElementById('a'+i+'_base').value;s['SHAMLAN_ADVISOR_'+i+'_MODEL']=document.getElementById('a'+i+'_model').value;s['SHAMLAN_ADVISOR_'+i+'_API_KEY']=document.getElementById('a'+i+'_key').value}
-try{show(await post('configure',s));for(let i=1;i<=3;i++)document.getElementById('a'+i+'_key').value=''}catch(e){out.textContent='تعذر الحفظ: '+e.message}}
+try{show(await post('configure',s));primary_key.value='';for(let i=1;i<=3;i++)document.getElementById('a'+i+'_key').value=''}catch(e){out.textContent='تعذر الحفظ: '+e.message}}
 async function testModels(){const out=document.getElementById('out');out.textContent='جارٍ اختبار الاتصال...';try{show(await post('test-models'))}catch(e){out.textContent='فشل الاختبار: '+e.message}}
 async function loadLocalModels(){const out=document.getElementById('out');out.textContent='جارٍ فحص Ollama والنماذج...';try{show(await post('models'))}catch(e){out.textContent='تعذر الفحص: '+e.message}}
 async function installLocalModel(){const out=document.getElementById('out');const model=document.getElementById('model_choice').value;out.textContent='جارٍ تنزيل '+model+'؛ اترك الصفحة مفتوحة حتى يكتمل التنزيل...';try{show(await post('models/install',{text:model}))}catch(e){out.textContent='فشل التنزيل: '+e.message}}
@@ -106,6 +108,13 @@ def create_server(host: str = "127.0.0.1", port: int = 8080,
                     result=save_model_settings(body)
                 elif self.path=="/api/test-models":
                     results=[]
+                    primary_model=os.getenv("SHAMLAN_PRIMARY_MODEL","").strip()
+                    if primary_model:
+                        try:
+                            LocalModel(os.getenv("SHAMLAN_PRIMARY_BASE_URL",""),primary_model,timeout=12,api_key=os.getenv("SHAMLAN_PRIMARY_API_KEY","")).generate("Reply with READY only.","")
+                            results.append({"name":"cloud-primary","ok":True})
+                        except Exception as exc:
+                            results.append({"name":"cloud-primary","ok":False,"error":type(exc).__name__})
                     for advisor in configured_advisors():
                         try:
                             advisor.consult("Reply with READY only.")
