@@ -21,13 +21,14 @@ Set `SHAMLAN_ADVISOR_1_BASE_URL`, `SHAMLAN_ADVISOR_1_MODEL`, and optionally `SHA
 - `memory [query]`, `pending`, `review <id> approve|reject`: inspect and explicitly promote/reject candidate knowledge.
 - `advisors [question]`: consult and compare configured advisors.
 - `errors [query]`, `survival [query]`: inspect durable error and outcome memory.
+- `learn-skill name | description | procedure`: store a reusable procedure as a candidate; `skill-review <id> approve|reject` controls whether the answer engine may retrieve it. `skills [query]` lists saved skills.
 - `status`, `evaluate`, `improve <file.py>`.
 - `evolve <candidate.py> <extensions/target.py>`: guarded extension deployment. It checks baseline tests, candidate syntax, then the full regression suite; if post-deployment tests fail, it restores the prior extension file.
 
 Arabic aliases are available for the main commands.
 
 ## Memory layers
-SQLite stores short session history, owner notes, candidate/verified/conflicted/rejected knowledge, evidence and source references, experiences, errors, audit events, plus a separate durable learning database for recurring error fingerprints and survival/outcome records. Candidate knowledge is never automatically promoted to verified facts. External model agreement is not proof.
+SQLite stores short session history, owner notes, candidate/verified/conflicted/rejected knowledge, evidence and source references, experiences, errors, audit events, plus owner-reviewed reusable skills and a separate durable learning database for recurring error fingerprints and survival/outcome records. Candidate knowledge is never automatically promoted to verified facts. External model agreement is not proof.
 
 ## Self-development and safety boundaries
 SHAMLAN can preserve outcomes, reuse verified memory, identify recurring failures, and deploy tested Python extensions with rollback. It does not currently rewrite or replace its own protected core autonomously, execute arbitrary shell commands, or learn new capabilities merely from a verbal request. Candidate extension files must be authored/provided and deployment is restricted to `extensions/`; the core remains protected. This is intentional until code generation, sandboxing, security review, behavioral evaluation and owner approval are implemented.
