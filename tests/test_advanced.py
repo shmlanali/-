@@ -5,6 +5,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from shamlan_ai.brain import AnswerEngine
+from shamlan_ai.agent import AnswerEngine as IntegratedAnswerEngine
+from shamlan_ai.advisors import Advice
 from shamlan_ai.evolution import apply_candidate
 from shamlan_ai.memory import MemoryStore
 
@@ -43,6 +45,33 @@ class EvolutionTests(unittest.TestCase):
             candidate.write_text("VALUE = 2\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 apply_candidate(candidate, "src/shamlan_ai/core.py", root)
+
+
+class IntegratedAgentTests(unittest.TestCase):
+    def test_local_model_is_used_when_configured(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory = MemoryStore(Path(directory) / "memory.db")
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL": "test-model"}), patch("shamlan_ai.agent.configured_advisors", return_value=[]), patch("shamlan_ai.agent.LocalModel.generate", return_value="local answer"):
+                result = IntegratedAnswerEngine(memory).answer("question", "session")
+            self.assertEqual(result["advisor_count"], 1)
+            self.assertIn("local answer", result["answer"])
+
+    def test_remote_advisors_do_not_receive_stored_context_by_default(self):
+        class FakeAdvisor:
+            name = "fake"
+            def __init__(self):
+                self.prompt = ""
+            def consult(self, prompt):
+                self.prompt = prompt
+                return Advice("fake", "response", [])
+        with tempfile.TemporaryDirectory() as directory:
+            memory = MemoryStore(Path(directory) / "memory.db")
+            memory.add_owner_note("private owner preference")
+            fake = FakeAdvisor()
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL": "", "SHAMLAN_SEND_CONTEXT_TO_ADVISORS": "false"}), patch("shamlan_ai.agent.configured_advisors", return_value=[fake]):
+                IntegratedAnswerEngine(memory).answer("public question", "session")
+            self.assertIn("public question", fake.prompt)
+            self.assertNotIn("private owner preference", fake.prompt)
 
 if __name__ == "__main__":
     unittest.main()
