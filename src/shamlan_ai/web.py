@@ -17,6 +17,9 @@ PAGE="""<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta nam
 def serve(host:str|None=None,port:int|None=None)->None:
     host=host or os.getenv("SHAMLAN_WEB_HOST","127.0.0.1")
     port=port or int(os.getenv("SHAMLAN_WEB_PORT","8080"))
+    token=os.getenv("SHAMLAN_WEB_TOKEN","").strip()
+    if host not in {"127.0.0.1","localhost","::1"} and not token:
+        raise RuntimeError("Remote web binding requires SHAMLAN_WEB_TOKEN; use localhost for local-only access.")
     core=ShamlanCore()
     class Handler(BaseHTTPRequestHandler):
         def _send(self,status:int,payload:bytes,kind:str)->None:
@@ -25,10 +28,14 @@ def serve(host:str|None=None,port:int|None=None)->None:
             if self.path=="/":self._send(200,PAGE.encode(),"text/html; charset=utf-8")
             else:self._send(404,b"not found","text/plain")
         def do_POST(self)->None:
+            if host not in {"127.0.0.1","localhost","::1"} and self.headers.get("Authorization") != "Bearer " + token:
+                self._send(401,b"unauthorized","text/plain");return
             if self.path not in {"/api/ask","/api/research","/api/status","/api/memory","/api/tool","/api/learn","/api/run","/api/remember"}:self._send(404,b'{"error":"not found"}',"application/json");return
             try:
+                if "application/json" not in self.headers.get("Content-Type",""):
+                    raise ValueError("Content-Type must be application/json")
                 length=int(self.headers.get("Content-Length","0"))
-                if length>20000:raise ValueError("request too large")
+                if length < 0 or length > 20000:raise ValueError("request size out of range")
                 body=json.loads(self.rfile.read(length) or b"{}");text=body.get("text","")
                 if not isinstance(text,str):raise ValueError("text must be string")
                 if self.path in {"/api/ask","/api/tool"}:result=core.ask(text)
