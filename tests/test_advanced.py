@@ -12,6 +12,7 @@ from shamlan_ai.memory import MemoryStore
 from shamlan_ai.core import ShamlanCore
 from shamlan_ai.tools import safe_calculate
 from shamlan_ai.workflows import WorkflowEngine, validate_workflow
+from shamlan_ai.web import serve
 
 class ExtendedMemoryTests(unittest.TestCase):
     def test_semantic_memory_and_retrieval(self):
@@ -139,6 +140,12 @@ class BoundedToolTests(unittest.TestCase):
             safe_calculate("__import__('os').system('id')")
 
 
+
+
+    def test_remote_web_binding_requires_bearer_token(self):
+        with patch.dict(os.environ, {"SHAMLAN_WEB_TOKEN":""}):
+            with self.assertRaises(RuntimeError):
+                serve(host="0.0.0.0", port=0)
 
     def test_core_uses_configured_memory_path(self):
         with tempfile.TemporaryDirectory() as directory:
