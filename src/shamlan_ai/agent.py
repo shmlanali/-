@@ -21,7 +21,9 @@ class AnswerEngine:
         history = self.memory.short_history(session_id, 12)
         owner_notes = self.memory.owner_notes(20)
         layered_memory = self.memory.retrieve_context(q, limit=10)
+        reusable_skills = self.memory.search_skills(q, active_only=True, limit=8)
         context = {
+            "approved_reusable_skills": [{"name": x["name"], "description": x["description"], "procedure": x["procedure"]} for x in reusable_skills],
             "verified_memory": [{"title": x["title"], "content": x["content"], "sources": x["sources"]} for x in known],
             "retrieved_multilayer_memory": layered_memory,
             "recent_dialogue": [{"role": x["role"], "content": x["content"]} for x in history[-8:]],
