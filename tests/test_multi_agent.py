@@ -37,9 +37,10 @@ def test_multi_agent_uses_primary_model_to_synthesize(monkeypatch):
     ])
     monkeypatch.setenv("SHAMLAN_LOCAL_MODEL", "primary-test")
     monkeypatch.setenv("SHAMLAN_LOCAL_BASE_URL", "http://localhost:1234/v1")
+    monkeypatch.delenv("SHAMLAN_PRIMARY_MODEL", raising=False)
 
     class FakePrimary:
-        def __init__(self, base, model):
+        def __init__(self, base, model, api_key=""):
             assert model == "primary-test"
 
         def generate(self, question, context):
@@ -63,6 +64,7 @@ def test_advisor_reports_are_fallback_when_primary_is_not_configured(monkeypatch
         FakeAdvisor("two", "Second report"),
     ])
     monkeypatch.delenv("SHAMLAN_LOCAL_MODEL", raising=False)
+    monkeypatch.delenv("SHAMLAN_PRIMARY_MODEL", raising=False)
 
     result = brain.AnswerEngine(memory).answer("Question?")
 
