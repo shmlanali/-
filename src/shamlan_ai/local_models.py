@@ -16,6 +16,12 @@ MODEL_CATALOG: dict[str, dict[str, str]] = {
     "qwen3.5:4b": {"label": "Qwen 3.5 4B", "size": "نحو 3.3 GB", "profile": "متوازن ومناسب كبداية"},
     "qwen3.5:9b": {"label": "Qwen 3.5 9B", "size": "نحو 6.6 GB", "profile": "أقوى ويتطلب ذاكرة أكبر"},
     "qwen3.5:27b": {"label": "Qwen 3.5 27B", "size": "نحو 17 GB", "profile": "أجهزة قوية"},
+    "deepseek-r1:1.5b": {"label": "DeepSeek R1 1.5B", "size": "نحو 1.1 GB", "profile": "استدلال خفيف"},
+    "deepseek-r1:7b": {"label": "DeepSeek R1 7B", "size": "نحو 4.7 GB", "profile": "استدلال متوسط"},
+    "gemma4:e2b": {"label": "Gemma 4 E2B", "size": "نحو 4.6–7.5 GB", "profile": "متعدد الوسائط"},
+    "gemma4:12b": {"label": "Gemma 4 12B", "size": "نحو 7.7–8 GB", "profile": "متعدد الوسائط وأقوى"},
+    "gpt-oss:20b": {"label": "OpenAI gpt-oss 20B", "size": "نحو 14 GB", "profile": "استدلال ومهام وكيلة؛ ذاكرة كبيرة"},
+    "qwen3-coder:30b": {"label": "Qwen 3 Coder 30B", "size": "نحو 19 GB", "profile": "برمجة؛ ذاكرة كبيرة"},
 }
 
 
