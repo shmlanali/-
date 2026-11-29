@@ -59,7 +59,7 @@ class TaskRouter:
             return {"tool":"research.search","ok":True,
                     "result":ResearchEngine(self.core.memory).search(query)}
         if lower.startswith(("/run-skill ", "نفذ مهارة ")):
-            command = raw.split(" ", 1)[1]
+            command = raw[len("/run-skill "):] if lower.startswith("/run-skill ") else raw[len("نفذ مهارة "):]
             name, _, value = command.partition("|")
             from .workflows import WorkflowEngine
             return {"tool":"workflow.run","ok":True,
