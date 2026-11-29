@@ -77,6 +77,7 @@ class AnswerEngine:
         primary_base = os.getenv("SHAMLAN_PRIMARY_BASE_URL", "").strip()
         primary_model = os.getenv("SHAMLAN_PRIMARY_MODEL", "").strip()
         primary_key = os.getenv("SHAMLAN_PRIMARY_API_KEY", "").strip()
+        cloud_primary = bool(primary_model)
         if not primary_model:
             primary_base = os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1")
             primary_model = os.getenv("SHAMLAN_LOCAL_MODEL", "").strip()
@@ -99,7 +100,7 @@ class AnswerEngine:
         if model:
             try:
                 answer = LocalModel(primary_base, model, api_key=primary_key).generate(question, synthesis_context)
-                mode = "multi-agent" if advisor_answers else ("cloud-primary" if primary_key else "local-model")
+                mode = "multi-agent" if advisor_answers else ("cloud-primary" if cloud_primary else "local-model")
             except Exception as exc:
                 model_error = type(exc).__name__
                 self.memory.add_error(
