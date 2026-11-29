@@ -238,6 +238,18 @@ class BoundedToolTests(unittest.TestCase):
             self.assertEqual(saved["failure_count"], 1)
 
 
+
+    def test_remote_advisor_can_generate_validated_workflow(self):
+        class FakeAdvisor:
+            def consult(self, prompt):
+                return Advice("builder", '{"name":"remote-calc","description":"remote generated","steps":[{"tool":"calculator.evaluate","input":"{{input}}"}]}', [])
+        with tempfile.TemporaryDirectory() as directory:
+            core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
+            with patch.dict(os.environ, {"SHAMLAN_LOCAL_MODEL":""}), patch("shamlan_ai.workflows.configured_advisors", return_value=[FakeAdvisor()]):
+                result = WorkflowEngine(core).propose("calculate values")
+            self.assertEqual(result["status"], "active")
+            self.assertEqual(WorkflowEngine(core).run("remote-calc","10/2")["outputs"][0]["result"], 5)
+
     def test_workflow_manual_approval_mode(self):
         with tempfile.TemporaryDirectory() as directory:
             core = ShamlanCore(MemoryStore(Path(directory) / "memory.db"))
