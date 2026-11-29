@@ -131,4 +131,13 @@ class WorkflowEngine:
             self.core.memory.add_error("workflow_execution:" + name + ":" + type(exc).__name__, str(exc))
             LearningMemory(self.core.memory.path).record_error("workflow_execution:" + name + ":" + type(exc).__name__, str(exc))
             LearningMemory(self.core.memory.path).record_survival("workflow_execution:" + name, "failed", {"error":type(exc).__name__})
+            # A newly activated workflow must prove itself on real input. Restore
+            # its previous version automatically, or deactivate it if none exists.
+            try:
+                if self.core.memory.skill_history(name):
+                    self.core.memory.rollback_skill(name)
+                else:
+                    self.core.memory.deactivate_skill(name)
+            except Exception as rollback_exc:
+                self.core.memory.add_error("workflow_rollback:" + name, str(rollback_exc))
             raise
