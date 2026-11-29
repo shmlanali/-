@@ -27,14 +27,18 @@ def validate_workflow(value: Any) -> dict[str, Any]:
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise ValueError(f"workflow must contain 1..{MAX_STEPS} steps")
     clean = []
-    for step in steps:
+    for index, step in enumerate(steps, 1):
         if not isinstance(step, dict) or step.get("tool") not in ALLOWED_TOOLS:
             raise ValueError("workflow contains an unapproved tool")
         arg = step.get("input", "{{input}}")
         if not isinstance(arg, str) or len(arg) > 2000:
             raise ValueError("step input must be a string of at most 2000 chars")
+        references = [int(value) for value in re.findall(r"\\{\\{step(\\d+)\\}\\}", arg)]
+        if any(reference < 1 or reference >= index for reference in references):
+            raise ValueError("Workflow steps may reference only completed earlier steps.")
         if step["tool"] == "calculator.evaluate":
-            safe_calculate(arg.replace("{{input}}", "1"))
+            checked = re.sub(r"\\{\\{(?:input|step\\d+)\\}\\}", "1", arg)
+            safe_calculate(checked)
         clean.append({"tool": step["tool"], "input": arg})
     return {"name": name.strip(), "description": description.strip(), "steps": clean}
 
@@ -52,8 +56,10 @@ class WorkflowEngine:
         self.core = core
 
     def _dry_run(self, workflow: dict[str, Any]) -> None:
-        for step in workflow["steps"]:
+        for index, step in enumerate(workflow["steps"], 1):
             tool, argument = step["tool"], step["input"].replace("{{input}}", "1+1")
+            for previous in range(1, index):
+                argument = argument.replace("{{step" + str(previous) + "}}", "2")
             if tool == "calculator.evaluate":
                 safe_calculate(argument)
             elif tool == "memory.search":
@@ -88,7 +94,7 @@ class WorkflowEngine:
             "Create a declarative JSON workflow for this user request. Return JSON only with keys "
             "name, description, steps. Each step has tool and input. Allowed tools only: "
             "calculator.evaluate, memory.search, research.search, status.read, language.generate, workspace.read, workspace.list, workspace.create. "
-            "Use {{input}} as the user-supplied value. Max 8 steps. Never include code, shell commands, "
+            "Use {{input}} as the user-supplied value and {{step1}}, {{step2}}, etc. to insert JSON results from earlier steps only. Max 8 steps. Never include code, shell commands, "
             "file operations, credentials, or unlisted tools. Request: " + request
         )
         try:
@@ -127,6 +133,10 @@ class WorkflowEngine:
             outputs = []
             for index, step in enumerate(workflow["steps"], 1):
                 argument = step["input"].replace("{{input}}", user_input)
+                for previous in range(1, index):
+                    prior = outputs[previous - 1]["result"]
+                    encoded = json.dumps(prior, ensure_ascii=False) if isinstance(prior, (dict, list)) else str(prior)
+                    argument = argument.replace("{{step" + str(previous) + "}}", encoded)
                 tool = step["tool"]
                 if tool == "calculator.evaluate":
                     result = safe_calculate(argument)
