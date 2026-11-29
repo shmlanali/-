@@ -13,7 +13,7 @@ shamlan-web
 Open http://127.0.0.1:8080. The web server binds to localhost by default. Do not expose it publicly without authentication, authorization, CSRF protection and TLS.
 
 ## Model configuration
-Set `SHAMLAN_ADVISOR_1_BASE_URL`, `SHAMLAN_ADVISOR_1_MODEL`, and optionally `SHAMLAN_ADVISOR_1_API_KEY` in `.env`. Up to three OpenAI-compatible advisors are supported. A local Ollama-compatible endpoint can be used if it exposes `/v1/chat/completions`. Never commit `.env` or paste secrets into prompts.
+Set `SHAMLAN_ADVISOR_1_BASE_URL`, `SHAMLAN_ADVISOR_1_MODEL`, and optionally `SHAMLAN_ADVISOR_1_API_KEY` in `.env`. Up to three OpenAI-compatible advisors are supported. A local Ollama-compatible endpoint can be used if it exposes `/v1/chat/completions`. Never commit `.env` or paste secrets into prompts. Recent dialogue and owner notes are not sent to remote advisors unless `SHAMLAN_SEND_CONTEXT_TO_ADVISORS=true`; the current question itself is sent to any configured advisor.
 
 ## Commands
 - `ask <question>`: answer pipeline using verified memory, recent session context and configured advisors.
