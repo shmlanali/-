@@ -54,6 +54,18 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(workspace.read("notes/hello.txt")["content"],"Hello SHAMLAN")
             self.assertEqual(workspace.list("notes")[0]["name"],"hello.txt")
 
+
+    def test_workspace_rejects_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = Workspace(root / "workspace")
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "secret.txt").write_text("secret",encoding="utf-8")
+            (workspace.root / "link").symlink_to(outside, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                workspace.read("link/secret.txt")
+
     def test_workspace_rejects_path_traversal_and_overwrite(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = Workspace(Path(directory) / "safe")
