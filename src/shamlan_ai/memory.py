@@ -44,6 +44,27 @@ class MemoryStore:
             ):
                 if name not in columns:
                     conn.execute(f"ALTER TABLE knowledge ADD COLUMN {name} {declaration}")
+            # Upgrade the legacy CHECK constraint without losing any knowledge rows.
+            schema = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='knowledge'").fetchone()[0]
+            if "'conflicted'" not in schema:
+                conn.execute("ALTER TABLE knowledge RENAME TO knowledge_legacy_migration")
+                conn.execute("""CREATE TABLE knowledge (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+                    content TEXT NOT NULL, sources_json TEXT NOT NULL DEFAULT '[]',
+                    confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+                    usefulness TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('candidate','verified','rejected','conflicted')),
+                    created_at TEXT NOT NULL, reviewed_at TEXT,
+                    evidence_for_json TEXT NOT NULL DEFAULT '[]',
+                    evidence_against_json TEXT NOT NULL DEFAULT '[]',
+                    source_confidence REAL NOT NULL DEFAULT 0.0)""")
+                conn.execute("""INSERT INTO knowledge
+                    (id,title,content,sources_json,confidence,usefulness,status,created_at,reviewed_at,
+                     evidence_for_json,evidence_against_json,source_confidence)
+                    SELECT id,title,content,sources_json,confidence,usefulness,status,created_at,reviewed_at,
+                     evidence_for_json,evidence_against_json,source_confidence
+                    FROM knowledge_legacy_migration""")
+                conn.execute("DROP TABLE knowledge_legacy_migration")
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS short_memory (
                     id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL,
