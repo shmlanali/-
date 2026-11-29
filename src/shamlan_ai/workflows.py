@@ -80,7 +80,7 @@ class WorkflowEngine:
         prompt = (
             "Create a declarative JSON workflow for this user request. Return JSON only with keys "
             "name, description, steps. Each step has tool and input. Allowed tools only: "
-            "calculator.evaluate, memory.search, research.search, status.read. "
+            "calculator.evaluate, memory.search, research.search, status.read, language.generate. "
             "Use {{input}} as the user-supplied value. Max 8 steps. Never include code, shell commands, "
             "file operations, credentials, or unlisted tools. Request: " + request
         )
