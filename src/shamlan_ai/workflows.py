@@ -50,6 +50,18 @@ class WorkflowEngine:
     def __init__(self, core: Any):
         self.core = core
 
+    def _dry_run(self, workflow: dict[str, Any]) -> None:
+        for step in workflow["steps"]:
+            tool, argument = step["tool"], step["input"].replace("{{input}}", "1+1")
+            if tool == "calculator.evaluate":
+                safe_calculate(argument)
+            elif tool == "memory.search":
+                self.core.memory.retrieve_context(argument, limit=1)
+            elif tool == "research.search":
+                if not argument.strip(): raise ValueError("research query cannot be empty")
+            elif tool == "status.read":
+                self.core.status()
+
     def propose(self, request: str) -> dict[str, Any]:
         import os
         load_env_file()
@@ -68,13 +80,18 @@ class WorkflowEngine:
                 os.getenv("SHAMLAN_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"), model
             ).generate(prompt, "")
             workflow = validate_workflow(extract_json(generated))
+            self._dry_run(workflow)
             skill_id = self.core.memory.add_skill(
                 workflow["name"], workflow["description"], json.dumps(workflow, ensure_ascii=False)
             )
-            self.core.memory.add_experience("workflow proposal", "candidate", {"skill_id":skill_id})
-            LearningMemory(self.core.memory.path).record_survival("workflow_generation", "candidate", {"skill_id":skill_id})
-            return {"skill_id": skill_id, "status": "candidate", "workflow": workflow,
-                    "message": "تم إنشاء سير عمل مرشح. اجتاز فحص البنية والأدوات المسموحة؛ راجعه ثم اعتمده قبل تشغيله."}
+            auto_activate = os.getenv("SHAMLAN_AUTO_APPROVE_WORKFLOWS", "true").lower() == "true"
+            if auto_activate:
+                self.core.memory.review_skill(skill_id, True)
+            status = "active" if auto_activate else "candidate"
+            self.core.memory.add_experience("workflow proposal", status, {"skill_id":skill_id})
+            LearningMemory(self.core.memory.path).record_survival("workflow_generation", status, {"skill_id":skill_id})
+            return {"skill_id": skill_id, "status": status, "workflow": workflow,
+                    "message": "اجتاز سير العمل فحص البنية والتشغيل التجريبي ضمن الأدوات المسموحة؛ تم تفعيله تلقائياً." if auto_activate else "تم حفظه كمرشح؛ يلزم اعتماد المالك قبل التشغيل."}
         except Exception as exc:
             self.core.memory.add_error("workflow_generation:" + type(exc).__name__, str(exc))
             LearningMemory(self.core.memory.path).record_error("workflow_generation:" + type(exc).__name__, str(exc))
