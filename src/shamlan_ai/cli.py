@@ -107,7 +107,7 @@ def main()->None:
     core=ShamlanCore()
     if args.command:
         print(execute(core,args.command));return
-    print("SHAMLAN AI 0.5.0 — مساعد بحث وذاكرة وتطوير مضبوط | Type help")
+    print("SHAMLAN AI 0.6.0 — مساعد بحث وذاكرة وتطوير مضبوط | Type help")
     while True:
         try:line=input("shamlan> ").strip()
         except (EOFError,KeyboardInterrupt):print("\nإلى اللقاء.");break
