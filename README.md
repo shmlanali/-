@@ -1,4 +1,4 @@
-# SHAMLAN AI 0.4.0
+# SHAMLAN AI 0.5.0
 
 Owner-directed assistant with a Python orchestration core, SQLite memory, local/remote model support, open research connectors, bounded tools, declarative workflow learning, and guarded extension deployment. Python 3.11+. The core has no paid dependency; natural-language generation requires a configured local or remote model.
 
@@ -29,7 +29,7 @@ For local inference, set `SHAMLAN_LOCAL_BASE_URL=http://127.0.0.1:11434/v1` and 
 - `learn-skill name | description | procedure`: store a manually defined reusable skill. `skills [query]` lists saved skills.
 - `memory`, `errors`, `survival`: inspect short-term, verified, semantic, owner, error, experience, skill, and survival memory.
 - `pending`, `review <id> approve|reject`: owner-controlled factual knowledge review.
-- `status`, `doctor`, `evaluate`, `improve <candidate.py>`; `doctor` checks SQLite, model/advisor configuration, web binding and workflow readiness.
+- `status`, `doctor` (including local model connectivity), `evaluate`, `improve <candidate.py>`; `doctor` checks SQLite, model/advisor configuration, web binding and workflow readiness.
 - `evolve <candidate.py> <extensions/target.py>`: transactional Python extension replacement. It requires baseline tests, syntax validation, and post-deployment tests; failed tests restore the prior file. Protected core files cannot be targeted.
 
 The web UI exposes ask (including `نفذ مهمة ...`), research, status, memory, explicit memory saving, bounded tool execution, workflow proposal/execution, and workflow history/rollback endpoints. For workflow execution, enter `workflow-name | input` in the main box before pressing the workflow button.
