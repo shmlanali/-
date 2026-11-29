@@ -3,6 +3,7 @@ from __future__ import annotations
 from .memory import MemoryStore
 from .verification import assess_claim
 from .agent import AnswerEngine
+from .tools import TaskRouter
 
 class ShamlanCore:
     def __init__(self, memory: MemoryStore | None = None) -> None:
@@ -31,6 +32,12 @@ class ShamlanCore:
     def ask(self, question: str, session_id: str = "default") -> dict[str, object]:
         if not question.strip(): raise ValueError("question cannot be empty")
         try:
+            tool_result = TaskRouter(self).dispatch(question)
+            if tool_result is not None:
+                self.memory.remember_short(session_id, "user", question)
+                self.memory.remember_short(session_id, "assistant", str(tool_result))
+                self.memory.add_experience("tool executed", "success", {"tool":tool_result.get("tool")})
+                return {"answer":tool_result, "mode":"tool-executed", "tasks":self.plan(question)}
             result = self.answer_engine.answer(question, session_id)
             result["tasks"] = self.plan(question)
             return result
