@@ -276,6 +276,26 @@ class MemoryStore:
                 (name,description,procedure,utc_now()))
             return int(cur.lastrowid or 0)
 
+    def review_skill(self, skill_id: int, approve: bool) -> None:
+        with self._connect() as conn:
+            cur = conn.execute("UPDATE skills SET status=?,updated_at=? WHERE id=? AND status='candidate'",
+                               ("active" if approve else "rejected", utc_now(), skill_id))
+            if not cur.rowcount: raise KeyError(f"No candidate skill with id {skill_id}")
+        self._audit("skill.review", {"id":skill_id,"approved":approve})
+
+    def search_skills(self, query: str = "", active_only: bool = True, limit: int = 30) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM skills"
+        clauses, params = [], []
+        if active_only: clauses.append("status='active'")
+        if query.strip():
+            clauses.append("(name LIKE ? OR description LIKE ? OR procedure LIKE ?)")
+            params.extend([f"%{query}%"] * 3)
+        if clauses: sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY success_count DESC,updated_at DESC LIMIT ?"
+        params.append(limit)
+        with self._connect() as conn:
+            return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
     def stats(self) -> dict[str, int]:
         tables = ("knowledge", "short_memory", "experiences", "errors", "sources", "owner_notes",
                   "semantic_memory", "survival_memory", "skills", "audit_log")
