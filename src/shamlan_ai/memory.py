@@ -261,6 +261,21 @@ class MemoryStore:
                 if not terms or any(term.casefold() in text.casefold() for term in terms):
                     found.append({"kind":"past_experience","text":text})
                     if len(found) >= limit: return found
+            for row in conn.execute("SELECT component,version,health,details_json FROM survival_memory ORDER BY id DESC LIMIT 40"):
+                text = "سجل النجاة: " + row["component"] + "؛ النسخة: " + row["version"] + "؛ الحالة: " + row["health"] + "؛ التفاصيل: " + row["details_json"]
+                if not terms or any(term.casefold() in text.casefold() for term in terms):
+                    found.append({"kind":"survival_memory","text":text})
+                    if len(found) >= limit: return found
+            for row in conn.execute("SELECT name,description,success_count,failure_count FROM skills WHERE status='active' ORDER BY success_count DESC LIMIT 30"):
+                text = "مهارة معتمدة: " + row["name"] + "؛ " + row["description"] + "؛ نجاحات: " + str(row["success_count"]) + "؛ إخفاقات: " + str(row["failure_count"])
+                if not terms or any(term.casefold() in text.casefold() for term in terms):
+                    found.append({"kind":"approved_skill","text":text})
+                    if len(found) >= limit: return found
+            for row in conn.execute("SELECT title,url,source_type FROM sources ORDER BY accessed_at DESC LIMIT 40"):
+                text = "مصدر سابق: " + row["title"] + "؛ " + row["source_type"] + "؛ " + row["url"]
+                if not terms or any(term.casefold() in text.casefold() for term in terms):
+                    found.append({"kind":"source_reference","text":text})
+                    if len(found) >= limit: return found
         return found[:limit]
 
     def resolve_error(self, error_id: int, solution: str) -> None:
