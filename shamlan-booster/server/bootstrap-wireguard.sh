@@ -19,6 +19,15 @@ if ! command -v apt-get >/dev/null 2>&1; then
 fi
 
 WG_PORT="${WG_PORT:-51820}"
+if ! [[ "$WG_PORT" =~ ^[0-9]+$ ]] || (( WG_PORT < 1 || WG_PORT > 65535 )); then
+  echo "WG_PORT must be between 1 and 65535." >&2
+  exit 1
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y wireguard iptables curl
+
 WG_SERVER_V4="10.66.66.1/24"
 WG_CLIENT_V4="10.66.66.2/32"
 WG_SERVER_V6="fd66:66:66::1/64"
@@ -39,12 +48,8 @@ if [[ -z "$WAN_IF" ]]; then
   exit 1
 fi
 
-export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y wireguard iptables curl
 install -d -m 700 /etc/wireguard /root/shamlan-booster
 umask 077
-
 SERVER_PRIVATE="$(wg genkey)"
 SERVER_PUBLIC="$(printf '%s' "$SERVER_PRIVATE" | wg pubkey)"
 CLIENT_PRIVATE="$(wg genkey)"
@@ -55,8 +60,7 @@ cat > /etc/wireguard/wg0.conf <<EOF
 Address = $WG_SERVER_V4, $WG_SERVER_V6
 ListenPort = $WG_PORT
 PrivateKey = $SERVER_PRIVATE
-PostUp = iptables -C FORWARD -i %i -j ACCEPT 2>/dev/null || iptables -A FORWARD -i %i -j ACCEPT; iptables -C FORWARD -o %i -j ACCEPT 2>/dev/null || iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -C POSTROUTING -o $WAN_IF -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o $WAN_IF -j MASQUERADE; ip6tables -C FORWARD -i %i -j ACCEPT 2>/dev/null || ip6tables -A FORWARD -i %i -j ACCEPT; ip6tables -C FORWARD -o %i -j ACCEPT 2>/dev/null || ip6tables -A FORWARD -o %i -j ACCEPT; ip6tables -t nat -C POSTROUTING -o $WAN_IF -j MASQUERADE 2>/dev/null || ip6tables -t nat -A POSTROUTING -o $WAN_IF -j MASQUERADE
-
+PostUp = iptables -C FORWARD -i %i -j ACCEPT 2>/dev/null || iptables -A FORWARD -i %i -j ACCEPT; iptables -C FORWARD -o %i -j ACCEPT 2>/dev/null || iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -C POSTROUTING -o $WAN_IF -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -o $WAN_IF -j MASQUERADE; ip6tables -C FORWARD -i %i -j ACCEPT 2>/dev/null || ip6tables -A FORWARD -i %i -j ACCEPT || true; ip6tables -C FORWARD -o %i -j ACCEPT 2>/dev/null || ip6tables -A FORWARD -o %i -j ACCEPT || true; ip6tables -t nat -C POSTROUTING -o $WAN_IF -j MASQUERADE 2>/dev/null || ip6tables -t nat -A POSTROUTING -o $WAN_IF -j MASQUERADE || true
 PostDown = iptables -D FORWARD -i %i -j ACCEPT 2>/dev/null || true; iptables -D FORWARD -o %i -j ACCEPT 2>/dev/null || true; iptables -t nat -D POSTROUTING -o $WAN_IF -j MASQUERADE 2>/dev/null || true; ip6tables -D FORWARD -i %i -j ACCEPT 2>/dev/null || true; ip6tables -D FORWARD -o %i -j ACCEPT 2>/dev/null || true; ip6tables -t nat -D POSTROUTING -o $WAN_IF -j MASQUERADE 2>/dev/null || true
 
 [Peer]
@@ -97,5 +101,6 @@ echo "Client profile: /root/shamlan-booster/shamlan-client.conf (private; mode 6
 echo "UDP port: $WG_PORT"
 echo "WAN interface: $WAN_IF"
 echo "IMPORTANT: also allow UDP $WG_PORT in the VPS provider firewall/security group."
+echo "IPv6 is routed into the tunnel; if the VPS has no public IPv6 egress, IPv6 game traffic will not exit."
 echo "Transfer the client profile securely to Android, then import it in SHAMLAN BOOSTER."
 echo "Do not publish the profile, paste it into chat, or commit it to Git."
