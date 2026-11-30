@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Annotated
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app.routing import choose_stable_route, route_score
+
 app = FastAPI(
     title="SHAMLAN BOOSTER Control Plane",
-    version="0.1.0",
-    description="Early routing control API. It recommends routes from measured telemetry; it does not carry VPN traffic.",
+    version="0.2.0",
+    description="Routing control API. It scores measured telemetry; it does not carry VPN traffic.",
 )
 
 
@@ -32,6 +33,7 @@ class Measurement(BaseModel):
 class RouteRequest(BaseModel):
     game_id: str = Field(min_length=1, max_length=80)
     measurements: list[Measurement] = Field(min_length=1, max_length=200)
+    current_node_id: str | None = Field(default=None, max_length=100)
 
 
 class RouteRecommendation(BaseModel):
@@ -41,6 +43,7 @@ class RouteRecommendation(BaseModel):
     rtt_ms: float
     jitter_ms: float
     packet_loss_pct: float
+    switched: bool
 
 
 def load_nodes() -> list[Node]:
@@ -54,7 +57,7 @@ def load_nodes() -> list[Node]:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "shamlan-booster-control-plane", "version": "0.1.0"}
+    return {"status": "ok", "service": "shamlan-booster-control-plane", "version": "0.2.0"}
 
 
 @app.get("/v1/nodes", response_model=list[Node])
@@ -65,29 +68,22 @@ def get_nodes() -> list[Node]:
 @app.post("/v1/routes/recommend", response_model=RouteRecommendation)
 def recommend_route(payload: RouteRequest) -> RouteRecommendation:
     nodes = {node.id: node for node in load_nodes() if node.enabled}
-    candidates: list[RouteRecommendation] = []
+    candidates: list[dict] = []
 
     for measurement in payload.measurements:
         node = nodes.get(measurement.node_id)
         if node is None:
             continue
-        # Lower is better. Loss is deliberately penalized heavily because
-        # retransmission and real-time game traffic suffer from packet drops.
-        score = (
-            measurement.rtt_ms
-            + 1.8 * measurement.jitter_ms
-            + 12.0 * measurement.packet_loss_pct
-        )
-        candidates.append(
-            RouteRecommendation(
-                node_id=node.id,
-                region=node.region,
-                score=round(score, 3),
-                rtt_ms=measurement.rtt_ms,
-                jitter_ms=measurement.jitter_ms,
-                packet_loss_pct=measurement.packet_loss_pct,
-            )
-        )
+        candidates.append({
+            "node_id": node.id,
+            "region": node.region,
+            "score": round(route_score(
+                measurement.rtt_ms, measurement.jitter_ms, measurement.packet_loss_pct
+            ), 3),
+            "rtt_ms": measurement.rtt_ms,
+            "jitter_ms": measurement.jitter_ms,
+            "packet_loss_pct": measurement.packet_loss_pct,
+        })
 
     if not candidates:
         raise HTTPException(
@@ -95,4 +91,8 @@ def recommend_route(payload: RouteRequest) -> RouteRecommendation:
             detail="No measurements matched an enabled node. Configure SHAMLAN_NODES_JSON and submit node IDs.",
         )
 
-    return min(candidates, key=lambda candidate: candidate.score)
+    selected = choose_stable_route(candidates, payload.current_node_id)
+    return RouteRecommendation(
+        **selected,
+        switched=payload.current_node_id is not None and selected["node_id"] != payload.current_node_id,
+    )
