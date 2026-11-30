@@ -29,5 +29,14 @@
 - Privacy policy, terms, data retention, security review, penetration testing.
 - Google Play VPN declaration, foreground-service compliance, store assets and staged rollout.
 
+## Phase 3 — multipath bonding (planned)
+
+- Keep one logical client-facing tunnel endpoint while maintaining multiple authenticated relay paths internally.
+- Build a session coordinator and packet data plane with sequence numbers, path IDs, bounded reordering, deduplication, and per-path pacing.
+- Begin with two paths and retain a safe single-path fallback.
+- Use latency-aware scheduling for game packets; use weighted striping for throughput-oriented traffic only when tests prove capacity is additive.
+- Test direct, single-relay, and multipath modes under controlled network conditions before enabling multipath by default.
+- See [MULTIPATH_BONDING.md](MULTIPATH_BONDING.md) for the architecture and constraints.
+
 ## Release gates
 A release must not claim lower ping unless repeated controlled tests show statistically meaningful improvement without unacceptable packet loss, instability, or battery cost. All displayed metrics must be measured, timestamped, and labeled by measurement type.
