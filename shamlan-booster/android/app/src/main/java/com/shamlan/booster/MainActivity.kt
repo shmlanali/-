@@ -67,9 +67,9 @@ private val gameProfiles = listOf(
     GameProfile("MOBILE LEGENDS", listOf("com.mobile.legends"))
 )
 
-private class BoosterTunnel(private val stateChanged: (Tunnel.State) -> Unit) : Tunnel {
+private class BoosterTunnel : Tunnel {
     override fun getName(): String = "shamlan"
-    override fun onStateChange(newState: Tunnel.State) = stateChanged(newState)
+    override fun onStateChange(newState: Tunnel.State) = Unit
 }
 
 class MainActivity : ComponentActivity() {
@@ -99,11 +99,7 @@ private fun BoosterHome() {
     var txBytes by remember { mutableStateOf(0L) }
 
     val backend = remember { GoBackend(context.applicationContext) }
-    val tunnel = remember {
-        BoosterTunnel { state ->
-            (context as? ComponentActivity)?.runOnUiThread { tunnelState = state }
-        }
-    }
+    val tunnel = remember { BoosterTunnel() }
 
     val connectNow: () -> Unit = {
         val raw = profileText
@@ -211,10 +207,7 @@ private fun BoosterHome() {
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = Background) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.Start
             ) {
                 Text("SHAMLAN", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -332,11 +325,7 @@ private fun BoosterHome() {
                 )
 
                 Spacer(Modifier.height(20.dp))
-                Text(
-                    "Single relay path • no multipath • no automatic server switching",
-                    color = Muted,
-                    fontSize = 10.sp
-                )
+                Text("Single relay path • no multipath • no automatic server switching", color = Muted, fontSize = 10.sp)
                 Text("SHAMLAN BOOSTER • 0.2.0", color = Muted, fontSize = 10.sp)
             }
         }
