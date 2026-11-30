@@ -31,6 +31,8 @@ jobs:
           cache-dependency-path: shamlan-booster/backend/requirements.txt
       - run: pip install -r requirements.txt
       - run: pytest -q
+      - name: Validate relay bootstrap shell syntax
+        run: bash -n ../server/bootstrap-wireguard.sh
 
   android:
     runs-on: ubuntu-latest
