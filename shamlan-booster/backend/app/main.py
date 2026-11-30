@@ -96,3 +96,26 @@ def recommend_route(payload: RouteRequest) -> RouteRecommendation:
         **selected,
         switched=payload.current_node_id is not None and selected["node_id"] != payload.current_node_id,
     )
+
+
+class MultipathCandidate(BaseModel):
+    node_id: str = Field(min_length=1, max_length=100)
+    rtt_ms: float = Field(ge=0, le=5000)
+    jitter_ms: float = Field(ge=0, le=5000)
+    packet_loss_pct: float = Field(ge=0, le=100)
+    independent: bool = False
+
+
+class MultipathRequest(BaseModel):
+    game_id: str = Field(min_length=1, max_length=80)
+    candidates: list[MultipathCandidate] = Field(min_length=1, max_length=50)
+    max_paths: int = Field(default=3, ge=1, le=4)
+
+
+@app.post("/v1/routes/multipath/recommend")
+def recommend_multipath_route(payload: MultipathRequest) -> dict:
+    """Recommend measured relay paths; this endpoint does not bond or forward packets."""
+    from app.multipath import recommend_multipath
+
+    candidates = [item.model_dump() for item in payload.candidates]
+    return recommend_multipath(candidates, payload.max_paths)
