@@ -1,0 +1,43 @@
+name: SHAMLAN BOOSTER CI
+
+on:
+  push:
+    paths:
+      - "shamlan-booster/**"
+      - ".github/workflows/shamlan-booster-ci.yml"
+  pull_request:
+    paths:
+      - "shamlan-booster/**"
+      - ".github/workflows/shamlan-booster-ci.yml"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shamlan-booster/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: shamlan-booster/backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Assemble debug APK
+        working-directory: shamlan-booster/android
+        run: gradle :app:assembleDebug
