@@ -1,0 +1,9 @@
+[
+  {
+    "id": "relay-test-1",
+    "region": "example-region",
+    "endpoint": "REPLACE_WITH_REAL_HOST:51820",
+    "protocol": "wireguard",
+    "enabled": false
+  }
+]

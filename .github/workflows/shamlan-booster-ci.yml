@@ -1,0 +1,60 @@
+name: SHAMLAN BOOSTER Android Build
+
+on:
+  push:
+    paths:
+      - "shamlan-booster/**"
+      - ".github/workflows/shamlan-booster-ci.yml"
+  pull_request:
+    paths:
+      - "shamlan-booster/**"
+      - ".github/workflows/shamlan-booster-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shamlan-booster/backend
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: shamlan-booster/backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - name: Validate relay bootstrap shell syntax
+        run: bash -n ../server/bootstrap-wireguard.sh
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Assemble debug APK
+        working-directory: shamlan-booster/android
+        run: gradle :app:assembleDebug
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: shamlan-booster-wireguard-apk
+          path: shamlan-booster/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
