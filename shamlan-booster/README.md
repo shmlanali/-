@@ -1,40 +1,62 @@
 # SHAMLAN BOOSTER
 
-Android-first game-network optimization platform. This repository currently contains the first engineering scaffold: an Android dashboard shell and a small routing-control API. It is **not yet a working game VPN** and does not claim to reduce latency until the packet tunnel, node fleet, and real device tests are implemented.
+Android game-only VPN routing using the official WireGuard Android tunnel engine. The client deliberately starts with one relay path. It does not stripe packets across relays, automatically hop endpoints, or fabricate ping measurements.
 
-## Product goals
-- One-tap game-session acceleration for supported Android games.
-- Per-game traffic handling, subject to Android VPNService and Play policy.
-- Multi-region relay network with measured paths.
-- Live RTT, jitter, loss, route health, and automatic failover.
-- Account, subscription, abuse-prevention, and operator tooling before public launch.
+## Implemented in 0.2.0
+- Official WireGuard userspace tunnel dependency; no custom VPN cryptography.
+- Android VPN consent dialog before the tunnel starts.
+- Import of a standard WireGuard `.conf` profile.
+- Imported profile encrypted at rest using AES-GCM with an Android Keystore key.
+- Per-app routing for supported game package IDs detected on the device.
+- Live WireGuard tunnel byte counters.
+- Profile validation requiring a peer endpoint and a full-tunnel AllowedIPs route.
+- CI builds a debug APK and uploads it as a GitHub Actions artifact.
 
-## Repository layout
-- `android/`: native Android app (Kotlin + Jetpack Compose).
-- `backend/`: routing control-plane API and unit tests.
-- `docs/`: architecture, security, rollout and measurement plan.
-- `infra/`: reserved for reproducible node deployment and observability.
+## Not yet complete
+- No SHAMLAN-operated public relay has been provisioned or field-tested.
+- No automatic user account / server enrollment service exists.
+- No verified game-server RTT, jitter, packet-loss or in-game ping measurement is displayed.
+- No multipath bonding or automatic failover is enabled.
+- No real-device stability, leak, battery, or Google Play compliance certification has been completed.
 
-## Current status
-- [x] Isolated project scaffold in its own Git branch and directory.
-- [x] Android UI shell.
-- [x] Backend health, node inventory and route-scoring API.
-- [ ] Real WireGuard/ userspace packet tunnel integration.
-- [ ] Relay nodes in multiple regions.
-- [ ] Android per-app VPN allowlist and foreground-service lifecycle.
-- [ ] End-to-end tests on real mobile networks and actual game sessions.
-- [ ] Billing, privacy disclosures, abuse controls, and Play release compliance.
+A WireGuard interface entering the UP state is not proof that the remote peer completed a handshake or that a game route is faster. Check real traffic counters and test the game on the same network before relying on it.
 
-## Run the backend locally
+## Build
+Open `android/` in Android Studio or run:
 ```bash
-cd backend
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8080
+cd android
+gradle :app:assembleDebug
 ```
 
-Health: `GET /health`. API docs: `/docs`.
+GitHub Actions builds the debug APK. Open the repository's Actions tab, select the latest **SHAMLAN BOOSTER Android Build** run, then download the `shamlan-booster-wireguard-apk` artifact.
 
-## Important
-A relay can improve a route only when the carrier's route to that relay plus the relay-to-game route is better than the direct path. Hosting budget alone cannot guarantee a lower ping. Every route recommendation must be based on measurements from the player's network and the target game region. Do not ship simulated metrics as real measurements.
+## Create the first real relay
+A public Ubuntu 22.04/24.04 VPS with a public IPv4 address and UDP reachability is required. Shared PHP hosting and GitHub Actions runners cannot act as a persistent WireGuard relay.
+
+1. Provision a VPS in a region chosen only after comparing routes from the actual player ISP to the target game's region. The closest region is not necessarily the fastest.
+2. Transfer `server/bootstrap-wireguard.sh` to the VPS and run it as root:
+   ```bash
+   sudo WG_ENDPOINT=YOUR_VPS_PUBLIC_IP bash bootstrap-wireguard.sh
+   ```
+3. Allow inbound UDP 51820 in the VPS provider firewall/security group. The script also adds a UFW rule when UFW is installed.
+4. Securely transfer `/root/shamlan-booster/shamlan-client.conf` to Android. It contains the client private key; never publish it.
+5. Install SHAMLAN BOOSTER, select a supported installed game, import that `.conf`, and press **CONNECT GAME**. Android will show its VPN permission prompt.
+
+The bootstrap creates one WireGuard peer and routes IPv4/IPv6 through the VPS. It is a baseline for connectivity testing, not a tuned low-latency gaming network. VPS bandwidth, CPU, provider UDP filtering, IPv6 availability and upstream routes affect results. If the relay path is slower or unstable, disconnect and use the normal connection.
+
+## Supported app package IDs
+Only package IDs actually installed and visible on the device are routed:
+- PUBG Mobile global / KR / VN variants
+- BGMI
+- Call of Duty Mobile global / Garena
+- Free Fire / Free Fire MAX
+- Mobile Legends
+
+Game updates and regional editions can change package IDs. Verify new IDs before claiming support.
+
+## Security
+- Never commit WireGuard private keys, client profiles, or VPS credentials.
+- Imported profiles are stored encrypted in app-private storage and can be removed in the app.
+- The relay operator can observe the public source IP and connection metadata.
+- The first connect displays an in-app disclosure and then requests Android's VPN consent.
+- This is a debug build workflow, not a Google Play production release.
