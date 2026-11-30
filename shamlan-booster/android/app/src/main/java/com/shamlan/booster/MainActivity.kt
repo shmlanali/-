@@ -19,6 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +44,9 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun BoosterHome() {
+    var selectedGame by remember { mutableStateOf("PUBG MOBILE") }
+    val games = listOf("PUBG MOBILE", "CALL OF DUTY MOBILE", "FREE FIRE", "MOBILE LEGENDS")
+
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = Background) {
             Column(
@@ -48,24 +55,50 @@ private fun BoosterHome() {
             ) {
                 Text("SHAMLAN", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("BOOSTER", color = Accent, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                Text("GAME NETWORK OPTIMIZER", color = Muted, fontSize = 11.sp)
-                Spacer(Modifier.height(28.dp))
+                Text("STABLE GAME NETWORK", color = Muted, fontSize = 11.sp)
+                Spacer(Modifier.height(26.dp))
+
                 Surface(color = Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("NETWORK STATUS", color = Muted, fontSize = 11.sp)
                         Spacer(Modifier.height(10.dp))
-                        Text("NOT CONNECTED", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("ENGINE NOT READY", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
-                        Text("VPN engine is not integrated yet", color = Muted, fontSize = 12.sp)
-                        Spacer(Modifier.height(18.dp))
+                        Text(
+                            "This preview does not route or modify game traffic.",
+                            color = Muted, fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(16.dp))
                         Button(
                             onClick = {},
                             enabled = false,
-                            colors = ButtonDefaults.buttonColors(containerColor = Accent)
-                        ) { Text("BOOST", color = Background, fontWeight = FontWeight.Bold) }
+                            colors = ButtonDefaults.buttonColors(
+                                disabledContainerColor = Accent.copy(alpha = 0.35f),
+                                disabledContentColor = Background
+                            )
+                        ) { Text("BOOST — COMING SOON", fontWeight = FontWeight.Bold) }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+
+                Spacer(Modifier.height(22.dp))
+                Text("SELECT GAME", color = Color.White, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                games.forEach { game ->
+                    val active = selectedGame == game
+                    Button(
+                        onClick = { selectedGame = game },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (active) Accent else Panel,
+                            contentColor = if (active) Background else Color.White
+                        )
+                    ) {
+                        Text(game, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
                 Text("LIVE NETWORK METRICS", color = Color.White, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -73,12 +106,11 @@ private fun BoosterHome() {
                     MetricCard("JITTER", "--", Modifier.weight(1f))
                     MetricCard("LOSS", "--", Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(22.dp))
-                Text("GAME LIBRARY", color = Color.White, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text("Game discovery and per-app routing will be added with the VPN service.", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.weight(1f))
-                Text("EARLY DEVELOPMENT BUILD • 0.1.0", color = Muted, fontSize = 10.sp)
+                Text(
+                    "PREVIEW BUILD • 0.1.1 • NO VPN CONNECTION",
+                    color = Muted, fontSize = 10.sp
+                )
             }
         }
     }
