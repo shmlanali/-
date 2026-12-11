@@ -1,0 +1,9 @@
+{
+  "name": "SHAMLAN Binance Testnet",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {"label": "SHAMLAN Testnet API", "onAutoForward": "notify"}
+  },
+  "postCreateCommand": "pip install -r binance-testnet/requirements.txt"
+}
