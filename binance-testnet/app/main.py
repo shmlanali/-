@@ -43,10 +43,13 @@ async def trading_loop():
                 usdt = balances.get("USDT", 0.0)
                 base_qty = balances.get(base, 0.0)
                 exposure = base_qty * price
+                # Mark this quote/base pair to market; converting USDT into the base
+                # asset must not be mistaken for a trading loss.
+                equity = usdt + exposure
                 step = quantity_step(settings.symbol)
                 if signal == "BUY":
-                    notional = min(settings.max_trade_notional_usdt, usdt * settings.risk_per_trade_pct / 100)
-                    ok, reason = guard.check(usdt, notional, exposure)
+                    notional = min(settings.max_trade_notional_usdt, usdt, equity * settings.risk_per_trade_pct / 100)
+                    ok, reason = guard.check(equity, notional, exposure)
                     qty = rounded_quantity(notional / price, step) if ok else 0.0
                     if ok and qty > 0:
                         order = api.order(settings.symbol, "BUY", f"{qty:.12f}".rstrip("0").rstrip("."), "shm" + uuid.uuid4().hex[:24])
